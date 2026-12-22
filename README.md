@@ -1,0 +1,109 @@
+# Менеджер задач NeoSfera на Vaadin Flow 25
+
+Список задач с приоритетами, сроками и фильтрами. Бэкенд — Spring Boot 4.2 + PostgreSQL 16,
+UI — Vaadin Flow (Java, без единой строки JS), доступ — по логину и паролю.
+
+## Что умеет
+
+- Вход по логину/паролю (Spring Security + Vaadin view access control), кнопка «Выйти»
+- Профили пользователей в БД: ФИО, электронная почта, стрим, логин, пароль (BCrypt), роль
+- Смена своего пароля на странице «Профиль»: у руководителя и исполнителя поля ФИО/почты/стрима только для чтения (править профиль может только администратор; остальным — только пароль)
+- Роли:
+  - **Администратор** — редактирует профили пользователей и назначает роли, видит и делает всё, что руководитель и исполнитель
+  - **Руководитель** — выполняет назначенные на него задачи и создаёт дочерние задачи (с выбором родительской) на исполнителей
+  - **Исполнитель** — видит только назначенные на него задачи и может лишь менять им статус (Назначено / В работе / Выполнено)
+- Крупный центрированный заголовок «Менеджер задач NeoSfera» и навигация вкладками (Задачи / Пользователи / Профиль)
+- Задачи: название, описание, приоритет, срок, исполнитель, родительская задача, статус
+- Номер задачи: присваивается автоматически автоинкрементом (`tasks.task_number`), показывается в колонке «№», не редактируется
+- Статус задачи: **Назначено / В работе / Выполнено** — меняется выпадающим списком прямо в таблице (админ, исполнитель, создатель) или в диалоге редактирования
+- Редактирование задачи в диалоге (название, описание, приоритет, статус, срок, исполнитель, родитель) — администратор или создатель; защита от циклов в родителях
+- Дерево подзадач: дочерние строки под родителем с отступом; колонка «Прогресс» — полоса и «выполнено/всего» по подзадачам; подзадачи можно сворачивать и раскрывать кнопкой ▾/▸ у родителя
+- Комментарии к задачам: кнопка «💬 N», диалог со списком (автор, время, текст) и отправкой; при удалении задачи комментарии удаляются
+- Фильтры: все / активные / в работе / выполненные, по исполнителю, по родительской задаче; поиск по названию; подсветка просроченных; сводка; сортировка
+- Всё хранится в PostgreSQL (таблицы `tasks`, `app_users`, `task_comments`)
+
+## Демо-учётки
+
+| Логин | Пароль | Роль |
+|-------|--------|------|
+| `admin` | из `app.admin.password` | Администратор |
+| `manager` | `Manager2026!` | Руководитель |
+| `executor1` | `Exec2026!` | Исполнитель |
+| `executor2` | `Exec2026!` | Исполнитель |
+
+## Структура
+
+```
+src/main/java/com/example/taskmanager/
+├── TaskManagerApplication.java
+├── config/DataInitializer.java    # сид демо-задач и пользователей
+├── model/Task.java                # @Entity tasks (+ assignee, createdBy, parent, status)
+├── model/Priority.java
+├── model/TaskStatus.java          # ASSIGNED / IN_PROGRESS / DONE (Назначено / В работе / Выполнено)
+├── model/AppUser.java             # @Entity app_users: ФИО, email, стрим, логин, пароль, роль
+├── model/Role.java                # ADMIN / MANAGER / EXECUTOR (русские подписи)
+├── model/TaskComment.java         # @Entity task_comments
+├── repository/TaskRepository.java
+├── repository/AppUserRepository.java
+├── repository/TaskCommentRepository.java
+├── security/SecurityConfig.java   # Spring Security + VaadinSecurityConfigurer
+├── service/TaskService.java       # видимость и права по ролям
+├── service/CurrentUserService.java
+└── views/
+    ├── BaseView.java              # верхняя панель: навигация, «Вы: …», «Выйти»
+    ├── LoginView.java             # @Route("login"), @AnonymousAllowed
+    ├── MainView.java              # @Route(""), @RolesAllowed({"ADMIN","MANAGER","EXECUTOR"})
+    ├── UsersView.java             # @Route("users"), @RolesAllowed("ADMIN")
+    └── ProfileView.java           # @Route("profile"), смена пароля и профиля
+```
+
+## Запуск (dev)
+
+Перед первым запуском создайте конфигурацию с реквизитами БД:
+
+```bash
+cp src/main/resources/application.properties.example src/main/resources/application.properties
+# и укажите пароль PostgreSQL в spring.datasource.password
+```
+
+```bash
+export JAVA_HOME=$HOME/tools/jdk
+export PATH=$JAVA_HOME/bin:$HOME/tools/maven/bin:$PATH
+export PATH=$HOME/.hermes/tools/node-26.12.1-linux-x64/bin:$PATH
+cd ~/vaadin-taskmanager
+mvn spring-boot:run
+```
+
+## Продакшн-сборка
+
+```bash
+mvn -Pproduction clean package -DskipTests
+systemctl --user restart vaadin-taskmanager
+```
+
+## База данных
+
+PostgreSQL 16 установлен user-локально в `~/pgsql`, данные — `~/pgdata`,
+порт 127.0.0.1:5432, база `vaadin_tasks`, пользователь `vaadin`.
+Реквизиты подключения и пароль администратора — в `src/main/resources/application.properties`
+(`spring.datasource.*`, `app.admin.*`).
+
+Управление:
+
+```bash
+systemctl --user status postgresql vaadin-taskmanager
+psql -h 127.0.0.1 -U vaadin -d vaadin_tasks -c '\dt'
+```
+
+При первом запуске создаётся пользователь `admin` с паролем из `app.admin.password`
+(или случайный, если свойство пустое — он печатается в лог).
+
+## Доступ
+
+**https://agent.4smike.com** — HTTPS с сертификатом Let's Encrypt (авто-обновление Caddy).
+
+Схема: Caddy (`~/tools/caddy/caddy`, systemd-юнит `caddy.service`, `~/caddy/Caddyfile`)
+слушает 80/443, делает редирект HTTP→HTTPS и проксирует на приложение
+`127.0.0.1:8080`. Приложение наружу не смотрит (только loopback),
+управляется юнитом `~/.config/systemd/user/vaadin-taskmanager.service`.
+Сертификаты Caddy хранит в `~/.local/share/caddy` и продлевает сам.

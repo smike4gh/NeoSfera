@@ -1,0 +1,741 @@
+package com.example.taskmanager.views;
+
+import com.example.taskmanager.model.AppUser;
+import com.example.taskmanager.model.Priority;
+import com.example.taskmanager.model.Task;
+import com.example.taskmanager.model.TaskComment;
+import com.example.taskmanager.model.TaskStatus;
+import com.example.taskmanager.service.CurrentUserService;
+import com.example.taskmanager.service.TaskService;
+import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.button.ButtonVariant;
+import com.vaadin.flow.component.combobox.ComboBox;
+import com.vaadin.flow.component.datepicker.DatePicker;
+import com.vaadin.flow.component.dialog.Dialog;
+import com.vaadin.flow.component.formlayout.FormLayout;
+import com.vaadin.flow.component.grid.Grid;
+import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.html.H2;
+import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.orderedlayout.FlexComponent;
+import com.vaadin.flow.component.orderedlayout.FlexLayout;
+import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
+import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+import com.vaadin.flow.component.progressbar.ProgressBar;
+import com.vaadin.flow.component.textfield.TextArea;
+import com.vaadin.flow.component.textfield.TextField;
+import com.vaadin.flow.data.value.ValueChangeMode;
+import com.vaadin.flow.router.PageTitle;
+import com.vaadin.flow.router.Route;
+import jakarta.annotation.security.RolesAllowed;
+
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+
+@Route("")
+@PageTitle("Менеджер задач NeoSfera")
+@RolesAllowed({"ADMIN", "MANAGER", "EXECUTOR"})
+public class MainView extends BaseView {
+
+    private static final DateTimeFormatter DATE_FMT =
+            DateTimeFormatter.ofPattern("dd.MM.yyyy", new Locale("ru"));
+
+    private final TaskService service;
+    private final CurrentUserService currentUsers;
+    private final Grid<Task> grid = new Grid<>(Task.class, false);
+    private final Span stats = new Span();
+    private final TextField searchField = new TextField();
+    private final ComboBox<String> filterBox = new ComboBox<>("Показать");
+    private final ComboBox<AppUser> assigneeFilter = new ComboBox<>("Исполнитель");
+    private final ComboBox<Task> parentFilter = new ComboBox<>("Родительская задача");
+    private List<Long> assigneeFilterIds = List.of();
+    private List<Long> parentFilterIds = List.of();
+    private final Map<Long, Integer> depthById = new HashMap<>();
+    private final Map<Long, int[]> childStats = new HashMap<>();
+    private final Set<Long> collapsedIds = new HashSet<>();
+    private final Set<Long> parentIdsInView = new HashSet<>();
+
+    public MainView(TaskService service, CurrentUserService currentUsers) {
+        this.service = service;
+        this.currentUsers = currentUsers;
+        AppUser user = currentUsers.get();
+
+        add(buildTopBar(MainView.class));
+        add(buildHeading(user));
+        if (service.canCreate(user)) {
+            add(buildAddButton(user));
+        } else if (user != null) {
+            Span hint = new Span("Вам назначены задачи. Меняйте статус в колонке «Статус».");
+            hint.getStyle().set("color", "var(--lumo-secondary-text-color)");
+            add(hint);
+        }
+        add(buildToolbar(), buildGrid(user));
+        refresh(user);
+    }
+
+    private HorizontalLayout buildHeading(AppUser user) {
+        H2 heading = new H2("Задачи");
+        heading.getStyle().set("margin", "0");
+        String role = user == null ? "" : " · " + user.getRole().getLabel();
+        Span roleSpan = new Span((user == null ? "" : user.displayName()) + role);
+        roleSpan.getStyle().set("color", "var(--lumo-secondary-text-color)");
+        stats.getStyle().set("color", "var(--lumo-secondary-text-color)");
+        HorizontalLayout header = new HorizontalLayout(heading, roleSpan, stats);
+        header.setWidthFull();
+        header.setAlignItems(FlexComponent.Alignment.BASELINE);
+        header.setSpacing(true);
+        header.setFlexGrow(1, stats);
+        return header;
+    }
+
+    private HorizontalLayout buildAddButton(AppUser user) {
+        Button add = new Button("Создать задачу");
+        add.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+        add.addClickListener(e -> openTaskDialog(null, user));
+        HorizontalLayout row = new HorizontalLayout(add);
+        row.setPadding(false);
+        return row;
+    }
+
+    private HorizontalLayout buildToolbar() {
+        filterBox.setItems("Все", "Активные", "В работе", "Выполненные");
+        filterBox.setValue("Все");
+        filterBox.setWidth("190px");
+        filterBox.addValueChangeListener(e -> {
+            if (e.isFromClient()) {
+                refresh(currentUsers.get());
+            }
+        });
+
+        assigneeFilter.setItemLabelGenerator(AppUser::displayName);
+        assigneeFilter.setPlaceholder("Все исполнители");
+        assigneeFilter.setClearButtonVisible(true);
+        assigneeFilter.setWidth("230px");
+        assigneeFilter.addValueChangeListener(e -> {
+            if (e.isFromClient()) {
+                refresh(currentUsers.get());
+            }
+        });
+
+        parentFilter.setItemLabelGenerator(Task::getTitle);
+        parentFilter.setPlaceholder("Все");
+        parentFilter.setClearButtonVisible(true);
+        parentFilter.setWidth("240px");
+        parentFilter.addValueChangeListener(e -> {
+            if (e.isFromClient()) {
+                refresh(currentUsers.get());
+            }
+        });
+
+        searchField.setPlaceholder("Поиск по названию…");
+        searchField.setClearButtonVisible(true);
+        searchField.setValueChangeMode(ValueChangeMode.LAZY);
+        searchField.addValueChangeListener(e -> refresh(currentUsers.get()));
+        searchField.setWidth("240px");
+
+        HorizontalLayout toolbar = new HorizontalLayout(filterBox, assigneeFilter, parentFilter, searchField);
+        toolbar.setAlignItems(FlexComponent.Alignment.BASELINE);
+        toolbar.getStyle().set("flex-wrap", "wrap");
+        return toolbar;
+    }
+
+    private Grid<Task> buildGrid(AppUser user) {
+        grid.setSizeFull();
+
+        grid.addColumn(t -> t.getNumber() == null ? "" : t.getNumber())
+                .setHeader("№").setSortable(true)
+                .setComparator(t -> t.getNumber() == null ? Long.MAX_VALUE : t.getNumber())
+                .setWidth("70px").setFlexGrow(0);
+
+        grid.addComponentColumn(task -> {
+            if (service.canChangeStatus(task, user)) {
+                ComboBox<TaskStatus> status = new ComboBox<>();
+                status.setItems(TaskStatus.values());
+                status.setItemLabelGenerator(TaskStatus::getLabel);
+                status.setValue(task.getStatus());
+                status.setWidth("150px");
+                status.getElement().setAttribute("aria-label", "Статус");
+                status.addValueChangeListener(e -> {
+                    if (e.isFromClient() && e.getValue() != null
+                            && e.getValue() != task.getStatus()
+                            && service.changeStatus(task, e.getValue(), user)) {
+                        refresh(currentUsers.get());
+                    }
+                });
+                return status;
+            }
+            Span badge = new Span(task.getStatus().getLabel());
+            badge.getStyle()
+                    .set("padding", "2px 8px")
+                    .set("border-radius", "10px")
+                    .set("font-size", "var(--lumo-font-size-xs)")
+                    .set("color", "white")
+                    .set("background", task.getStatus().getColor());
+            return badge;
+        }).setHeader("Статус").setAutoWidth(true).setFlexGrow(0);
+
+        grid.addComponentColumn(task -> {
+            Div box = new Div();
+            box.getStyle().set("display", "flex").set("flex-direction", "column")
+                    .set("line-height", "1.25");
+            int depth = depthById.getOrDefault(task.getId(), 0);
+            if (depth > 0) {
+                box.getStyle().set("padding-left", (depth * 22) + "px");
+            }
+            Span title = new Span(task.getTitle());
+            if (task.isDone()) {
+                title.getStyle().set("text-decoration", "line-through")
+                        .set("color", "var(--lumo-secondary-text-color)");
+            }
+            HorizontalLayout head = new HorizontalLayout();
+            head.setPadding(false);
+            head.setSpacing(false);
+            head.setAlignItems(FlexComponent.Alignment.CENTER);
+            if (parentIdsInView.contains(task.getId())) {
+                boolean collapsed = collapsedIds.contains(task.getId());
+                Button toggle = new Button(collapsed ? "▸" : "▾");
+                toggle.addThemeVariants(ButtonVariant.LUMO_TERTIARY_INLINE, ButtonVariant.LUMO_SMALL);
+                toggle.getElement().setAttribute("aria-label",
+                        collapsed ? "Развернуть подзадачи" : "Свернуть подзадачи");
+                toggle.getElement().setAttribute("title",
+                        collapsed ? "Развернуть подзадачи" : "Свернуть подзадачи");
+                toggle.getStyle()
+                        .set("min-width", "0")
+                        .set("padding", "0 4px 0 0")
+                        .set("font-size", "16px")
+                        .set("line-height", "1");
+                toggle.addClickListener(e -> {
+                    if (!collapsedIds.remove(task.getId())) {
+                        collapsedIds.add(task.getId());
+                    }
+                    refresh(currentUsers.get());
+                });
+                head.add(toggle);
+            }
+            head.add(title);
+            box.add(head);
+            if (task.getDescription() != null && !task.getDescription().isBlank()) {
+                String text = task.getDescription().trim();
+                Span desc = new Span(text.length() > 120 ? text.substring(0, 120) + "…" : text);
+                desc.getStyle()
+                        .set("font-size", "var(--lumo-font-size-xs)")
+                        .set("color", "var(--lumo-secondary-text-color)");
+                box.add(desc);
+            }
+            return box;
+        }).setHeader("Задача").setSortable(true).setComparator(Task::getTitle).setFlexGrow(2);
+
+        grid.addComponentColumn(task -> {
+            int[] st = childStats.get(task.getId());
+            if (st == null || st[0] == 0) {
+                return new Span("");
+            }
+            ProgressBar bar = new ProgressBar();
+            bar.setValue((double) st[1] / st[0]);
+            bar.setMinWidth("90px");
+            bar.getStyle().set("margin", "0");
+            Span text = new Span(st[1] + "/" + st[0]);
+            text.getStyle()
+                    .set("font-size", "var(--lumo-font-size-xs)")
+                    .set("color", "var(--lumo-secondary-text-color)");
+            HorizontalLayout progress = new HorizontalLayout(bar, text);
+            progress.setAlignItems(FlexComponent.Alignment.CENTER);
+            progress.setSpacing(false);
+            progress.getStyle().set("gap", "6px");
+            return progress;
+        }).setHeader("Прогресс").setAutoWidth(true).setFlexGrow(0);
+
+        grid.addComponentColumn(task -> {
+            Span badge = new Span(task.getPriority().getLabel());
+            badge.getStyle()
+                    .set("padding", "2px 8px")
+                    .set("border-radius", "10px")
+                    .set("font-size", "var(--lumo-font-size-xs)")
+                    .set("color", "white")
+                    .set("background", task.getPriority().getColor());
+            return badge;
+        }).setHeader("Приоритет").setSortable(true)
+                .setComparator(t -> t.getPriority().ordinal()).setAutoWidth(true).setFlexGrow(0);
+
+        grid.addComponentColumn(task -> {
+            Span due = new Span(task.getDueDate() == null ? "—" : DATE_FMT.format(task.getDueDate()));
+            if (task.getDueDate() != null && !task.isDone()) {
+                long daysLeft = ChronoUnit.DAYS.between(LocalDate.now(), task.getDueDate());
+                String color;
+                if (daysLeft < 0) {
+                    color = "#c62828";                        // срок прошёл — красный
+                } else if (daysLeft <= 1) {
+                    color = "#c98a00";                        // остался 1 день (или сегодня) — жёлтый
+                } else {
+                    color = "#2e7d32";                        // больше 1 дня — зелёный
+                }
+                due.getStyle().set("color", color).set("font-weight", "600");
+            }
+            return due;
+        }).setHeader("Срок").setSortable(true)
+                .setComparator(t -> t.getDueDate() == null ? LocalDate.MAX : t.getDueDate())
+                .setAutoWidth(true).setFlexGrow(0);
+
+        grid.addColumn(t -> t.getAssignee() == null ? "—" : t.getAssignee().displayName())
+                .setHeader("Исполнитель").setSortable(true)
+                .setComparator(t -> t.getAssignee() == null ? "" : t.getAssignee().displayName())
+                .setAutoWidth(true).setFlexGrow(0);
+
+        grid.addComponentColumn(task -> {
+            long count = service.commentCount(task);
+            Button btn = new Button(count > 0 ? "💬 " + count : "💬");
+            btn.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_SMALL);
+            btn.getElement().setAttribute("title", "Комментарии");
+            btn.addClickListener(e -> openComments(task, user));
+            return btn;
+        }).setHeader("").setAutoWidth(true).setFlexGrow(0);
+
+        grid.addComponentColumn(task -> {
+            if (!service.canEdit(task, user)) {
+                return new Span("");
+            }
+            Button edit = new Button("Изменить");
+            edit.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_SMALL);
+            edit.addClickListener(e -> openTaskDialog(task, user));
+            return edit;
+        }).setHeader("").setAutoWidth(true).setFlexGrow(0);
+
+        grid.addComponentColumn(task -> {
+            if (!service.canDelete(task, user)) {
+                return new Span("");
+            }
+            Button delete = new Button("Удалить");
+            delete.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_ERROR,
+                    ButtonVariant.LUMO_SMALL);
+            delete.addClickListener(e -> {
+                service.delete(task, user);
+                refresh(currentUsers.get());
+            });
+            return delete;
+        }).setHeader("").setAutoWidth(true).setFlexGrow(0);
+
+        return grid;
+    }
+
+    private void openComments(Task task, AppUser user) {
+        if (!service.canComment(task, user)) {
+            return;
+        }
+        Dialog dialog = new Dialog();
+        dialog.setWidth("620px");
+        dialog.setHeaderTitle("Комментарии: " + task.getTitle());
+
+        VerticalLayout list = new VerticalLayout();
+        list.setPadding(false);
+        list.setSpacing(false);
+        list.setWidthFull();
+        list.getStyle()
+                .set("gap", "8px")
+                .set("max-height", "360px")
+                .set("overflow-y", "auto");
+        fillComments(list, task);
+
+        TextArea input = new TextArea();
+        input.setPlaceholder("Написать комментарий…");
+        input.setWidthFull();
+        input.setMinHeight("70px");
+
+        Span error = new Span();
+        error.getStyle().set("color", "var(--lumo-error-text-color)");
+        error.setVisible(false);
+
+        Button send = new Button("Отправить");
+        send.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+        Button close = new Button("Закрыть", e -> dialog.close());
+
+        send.addClickListener(e -> {
+            String text = input.getValue() == null ? "" : input.getValue().trim();
+            if (text.isEmpty()) {
+                error.setText("Введите текст комментария");
+                error.setVisible(true);
+                return;
+            }
+            error.setVisible(false);
+            if (service.addComment(task, user, text) == null) {
+                error.setText("Не удалось добавить комментарий");
+                error.setVisible(true);
+                return;
+            }
+            input.clear();
+            fillComments(list, task);
+            refresh(currentUsers.get());
+        });
+
+        HorizontalLayout buttons = new HorizontalLayout(send, close);
+        buttons.setAlignItems(FlexComponent.Alignment.CENTER);
+        dialog.add(list, input, error, buttons);
+        dialog.open();
+    }
+
+    private void fillComments(VerticalLayout list, Task task) {
+        list.removeAll();
+        List<TaskComment> comments = service.commentsFor(task);
+        if (comments.isEmpty()) {
+            Span empty = new Span("Комментариев пока нет");
+            empty.getStyle().set("color", "var(--lumo-secondary-text-color)");
+            list.add(empty);
+            return;
+        }
+        DateTimeFormatter fmt = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
+        for (TaskComment c : comments) {
+            Div item = new Div();
+            item.setWidthFull();
+            item.getStyle()
+                    .set("background", "var(--lumo-contrast-5pct)")
+                    .set("border-radius", "8px")
+                    .set("padding", "8px 12px");
+
+            String author = c.getAuthor() == null ? "—" : c.getAuthor().displayName();
+            String when = c.getCreatedAt() == null ? "" : " · " + fmt.format(c.getCreatedAt());
+            Span head = new Span(author + when);
+            head.getStyle()
+                    .set("font-size", "var(--lumo-font-size-xs)")
+                    .set("color", "var(--lumo-secondary-text-color)");
+
+            Div text = new Div(new Span(c.getText() == null ? "" : c.getText()));
+            text.getStyle()
+                    .set("white-space", "pre-wrap")
+                    .set("margin-top", "4px");
+
+            item.add(head, text);
+            list.add(item);
+        }
+    }
+
+    private void openTaskDialog(Task task, AppUser user) {
+        boolean creating = task == null;
+        if (creating ? !service.canCreate(user) : !service.canEdit(task, user)) {
+            return;
+        }
+        TextField numberField = creating ? buildNumberField() : null;
+        Dialog dialog = new Dialog();
+        dialog.setWidth("620px");
+        dialog.setHeaderTitle(creating ? "Новая задача"
+                : "Задача № " + (task.getNumber() == null ? task.getId() : task.getNumber())
+                + ": " + task.getTitle());
+
+        TextField title = new TextField("Название");
+        title.setRequiredIndicatorVisible(true);
+        title.setWidthFull();
+        title.setValue(creating ? "" : (task.getTitle() == null ? "" : task.getTitle()));
+
+        TextArea description = new TextArea("Описание");
+        description.setWidthFull();
+        description.setMinHeight("90px");
+        description.setValue(creating ? "" : (task.getDescription() == null ? "" : task.getDescription()));
+
+        ComboBox<Priority> priority = new ComboBox<>("Приоритет", Priority.values());
+        priority.setValue(creating ? Priority.MEDIUM : (task.getPriority() == null ? Priority.MEDIUM : task.getPriority()));
+        priority.setWidthFull();
+
+        ComboBox<TaskStatus> status = new ComboBox<>("Статус", TaskStatus.values());
+        status.setValue(creating ? TaskStatus.ASSIGNED : task.getStatus());
+        status.setWidthFull();
+
+        DatePicker due = new DatePicker("Срок");
+        due.setWidthFull();
+        if (!creating) {
+            due.setValue(task.getDueDate());
+        }
+
+        List<AppUser> assignable = creating ? service.assignableFor(user) : service.assignableForEdit(task, user);
+        ComboBox<AppUser> assignee = new ComboBox<>("Исполнитель");
+        assignee.setItems(assignable);
+        assignee.setItemLabelGenerator(AppUser::displayName);
+        assignee.setRequiredIndicatorVisible(true);
+        assignee.setWidthFull();
+        if (creating) {
+            if (!assignable.isEmpty()) {
+                assignee.setValue(assignable.get(0));
+            }
+        } else if (task.getAssignee() != null && task.getAssignee().getId() != null) {
+            assignable.stream()
+                    .filter(u -> task.getAssignee().getId().equals(u.getId()))
+                    .findFirst().ifPresent(assignee::setValue);
+        }
+
+        List<Task> parents = service.parentOptionsFor(task, user);
+        ComboBox<Task> parent = new ComboBox<>("Родительская задача");
+        parent.setItems(parents);
+        parent.setItemLabelGenerator(Task::getTitle);
+        parent.setClearButtonVisible(true);
+        parent.setPlaceholder("нет (верхнеуровневая)");
+        parent.setWidthFull();
+        if (!creating && task.getParent() != null && task.getParent().getId() != null) {
+            parents.stream()
+                    .filter(p -> task.getParent().getId().equals(p.getId()))
+                    .findFirst().ifPresent(parent::setValue);
+        }
+
+        ComboBox<String> stream = creating ? buildStreamCombo() : null;
+
+        Span error = new Span();
+        error.getStyle().set("color", "#c62828");
+        error.setVisible(false);
+
+        Button save = new Button("Сохранить");
+        save.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+        Button cancel = new Button("Отмена", e -> dialog.close());
+
+        save.addClickListener(e -> {
+            String newTitle = title.getValue() == null ? "" : title.getValue().trim();
+            String streamValue = stream == null ? null : stream.getValue();
+            boolean byStream = creating && streamValue != null && !streamValue.isBlank();
+            String problem = null;
+            if (newTitle.isEmpty()) {
+                problem = "Введите название задачи";
+            } else if (!byStream && assignee.getValue() == null) {
+                problem = "Выберите исполнителя";
+            }
+            if (problem != null) {
+                error.setText(problem);
+                error.setVisible(true);
+                return;
+            }
+
+            String desc = description.getValue() == null ? "" : description.getValue().trim();
+            if (creating) {
+                if (byStream) {
+                    List<AppUser> managers = service.streamManagers(streamValue, user);
+                    if (managers.isEmpty()) {
+                        error.setText("В выбранном стриме нет руководителей, кроме вас");
+                        error.setVisible(true);
+                        return;
+                    }
+                    for (AppUser manager : managers) {
+                        Task created = new Task(null, newTitle, desc.isEmpty() ? null : desc,
+                                priority.getValue(), due.getValue(), status.getValue());
+                        created.setAssignee(manager);
+                        created.setParent(parent.getValue());
+                        service.add(created, user);
+                    }
+                } else {
+                    Task created = new Task(null, newTitle, desc.isEmpty() ? null : desc,
+                            priority.getValue(), due.getValue(), status.getValue());
+                    created.setAssignee(assignee.getValue());
+                    created.setParent(parent.getValue());
+                    service.add(created, user);
+                }
+            } else {
+                Task changes = new Task();
+                changes.setId(task.getId());
+                changes.setTitle(newTitle);
+                changes.setDescription(desc.isEmpty() ? null : desc);
+                changes.setPriority(priority.getValue());
+                changes.setDueDate(due.getValue());
+                changes.setStatus(status.getValue());
+                changes.setAssignee(assignee.getValue());
+                changes.setParent(parent.getValue());
+                if (!service.update(changes, user)) {
+                    error.setText("Недостаточно прав для изменения задачи");
+                    error.setVisible(true);
+                    return;
+                }
+            }
+            dialog.close();
+            refresh(currentUsers.get());
+        });
+
+        FormLayout form = new FormLayout();
+        if (numberField != null) {
+            form.add(numberField);
+        }
+        form.add(title, description, priority, status, due, assignee, parent);
+        if (stream != null) {
+            form.add(stream);
+        }
+        form.setResponsiveSteps(new FormLayout.ResponsiveStep("0", 1));
+        dialog.add(form, error, new HorizontalLayout(save, cancel));
+        dialog.open();
+    }
+
+    private TextField buildNumberField() {
+        TextField number = new TextField("№ задачи");
+        number.setValue("Присвоится автоматически");
+        number.setReadOnly(true);
+        number.setWidthFull();
+        return number;
+    }
+
+    private ComboBox<String> buildStreamCombo() {
+        ComboBox<String> stream = new ComboBox<>("Стрим");
+        stream.setItems(service.streamOptions());
+        stream.setClearButtonVisible(true);
+        stream.setPlaceholder("не выбран");
+        stream.setHelperText("Задача создастся на всех руководителей стрима (кроме вас)");
+        stream.setWidthFull();
+        return stream;
+    }
+
+    private void refresh(AppUser user) {
+        if (user == null) {
+            return;
+        }
+        List<Task> visible = service.visibleFor(user);
+        updateFilterOptions(visible);
+        String filter = filterBox.getValue() == null ? "Все" : filterBox.getValue();
+        String query = searchField.getValue() == null ? "" : searchField.getValue().trim().toLowerCase();
+        AppUser assigneeValue = assigneeFilter.getValue();
+        Task parentValue = parentFilter.getValue();
+
+        List<Task> items = visible.stream()
+                .filter(t -> switch (filter) {
+                    case "Активные" -> !t.isDone();
+                    case "В работе" -> t.getStatus() == TaskStatus.IN_PROGRESS;
+                    case "Выполненные" -> t.isDone();
+                    default -> true;
+                })
+                .filter(t -> assigneeValue == null
+                        || (t.getAssignee() != null && assigneeValue.getId() != null
+                        && assigneeValue.getId().equals(t.getAssignee().getId())))
+                .filter(t -> parentValue == null || parentValue.getId() == null
+                        || (t.getParent() != null && parentValue.getId().equals(t.getParent().getId()))
+                        || parentValue.getId().equals(t.getId()))
+                .filter(t -> query.isEmpty() || t.getTitle().toLowerCase().contains(query))
+                .toList();
+
+        computeChildStats(visible);
+        grid.setItems(flatten(items));
+
+        long active = visible.stream().filter(t -> !t.isDone()).count();
+        long done = visible.stream().filter(Task::isDone).count();
+        long overdue = visible.stream().filter(Task::isOverdue).count();
+        stats.setText(String.format("Всего: %d · активных: %d · выполнено: %d · просрочено: %d",
+                visible.size(), active, done, overdue));
+    }
+
+    /** Keeps assignee/parent filter options in sync with the tasks this user can see. */
+    private void updateFilterOptions(List<Task> visible) {
+        List<AppUser> assignees = new ArrayList<>();
+        Set<Long> seenUsers = new HashSet<>();
+        for (Task t : visible) {
+            AppUser a = t.getAssignee();
+            if (a != null && a.getId() != null && seenUsers.add(a.getId())) {
+                assignees.add(a);
+            }
+        }
+        List<Long> ids = assignees.stream().map(AppUser::getId).toList();
+        if (!ids.equals(assigneeFilterIds)) {
+            AppUser prev = assigneeFilter.getValue();
+            assigneeFilter.setItems(assignees);
+            assigneeFilterIds = ids;
+            if (prev != null) {
+                assigneeFilter.setValue(assignees.stream()
+                        .filter(u -> Objects.equals(u.getId(), prev.getId()))
+                        .findFirst().orElse(null));
+            }
+        }
+
+        List<Task> parents = new ArrayList<>();
+        Set<Long> seenParents = new HashSet<>();
+        for (Task t : visible) {
+            Task p = t.getParent();
+            if (p != null && p.getId() != null && seenParents.add(p.getId())) {
+                parents.add(p);
+            }
+        }
+        parents.sort(java.util.Comparator.comparing(Task::getTitle,
+                String.CASE_INSENSITIVE_ORDER));
+        List<Long> pids = parents.stream().map(Task::getId).toList();
+        if (!pids.equals(parentFilterIds)) {
+            Task prev = parentFilter.getValue();
+            parentFilter.setItems(parents);
+            parentFilterIds = pids;
+            if (prev != null) {
+                parentFilter.setValue(parents.stream()
+                        .filter(p -> Objects.equals(p.getId(), prev.getId()))
+                        .findFirst().orElse(null));
+            }
+        }
+    }
+
+    /** Orders rows as a tree: each child directly follows its parent, indented by depth. */
+    private List<Task> flatten(List<Task> items) {
+        Map<Long, Task> byId = new HashMap<>();
+        Map<Long, List<Task>> children = new HashMap<>();
+        List<Task> roots = new ArrayList<>();
+        depthById.clear();
+        for (Task t : items) {
+            byId.put(t.getId(), t);
+        }
+        for (Task t : items) {
+            Task p = t.getParent();
+            if (p != null && p.getId() != null && byId.containsKey(p.getId())
+                    && !p.getId().equals(t.getId())) {
+                children.computeIfAbsent(p.getId(), k -> new ArrayList<>()).add(t);
+            } else {
+                roots.add(t);
+            }
+        }
+        parentIdsInView.clear();
+        parentIdsInView.addAll(children.keySet());
+        List<Task> ordered = new ArrayList<>();
+        Set<Long> visited = new HashSet<>();
+        for (Task root : roots) {
+            addWithChildren(root, 0, children, ordered, visited);
+        }
+        for (Task t : items) {
+            addWithChildren(t, 0, children, ordered, visited);
+        }
+        return ordered;
+    }
+
+    private void addWithChildren(Task task, int depth, Map<Long, List<Task>> children,
+                                 List<Task> ordered, Set<Long> visited) {
+        if (task == null || !visited.add(task.getId())) {
+            return;
+        }
+        depthById.put(task.getId(), depth);
+        ordered.add(task);
+        if (collapsedIds.contains(task.getId())) {
+            markDescendantsVisited(task, children, visited);
+            return;
+        }
+        for (Task child : children.getOrDefault(task.getId(), List.of())) {
+            addWithChildren(child, depth + 1, children, ordered, visited);
+        }
+    }
+
+    /** Marks descendants as visited so the leftover pass does not surface collapsed children as roots. */
+    private void markDescendantsVisited(Task task, Map<Long, List<Task>> children, Set<Long> visited) {
+        for (Task child : children.getOrDefault(task.getId(), List.of())) {
+            if (visited.add(child.getId())) {
+                markDescendantsVisited(child, children, visited);
+            }
+        }
+    }
+
+    /** done/total direct subtasks (among visible tasks) for every parent task. */
+    private void computeChildStats(List<Task> visible) {
+        childStats.clear();
+        Map<Long, Task> visibleById = new HashMap<>();
+        for (Task t : visible) {
+            visibleById.put(t.getId(), t);
+        }
+        for (Task t : visible) {
+            Task p = t.getParent();
+            if (p != null && p.getId() != null && !p.getId().equals(t.getId())
+                    && visibleById.containsKey(p.getId())) {
+                int[] st = childStats.computeIfAbsent(p.getId(), k -> new int[2]);
+                st[0]++;
+                if (t.isDone()) {
+                    st[1]++;
+                }
+            }
+        }
+    }
+}

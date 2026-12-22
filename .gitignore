@@ -1,0 +1,20 @@
+# Build output
+target/
+
+# Vaadin generated frontend
+src/main/frontend/generated/
+
+# IDE / OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+
+# Logs
+*.log
+
+# Local configuration with secrets (see application.properties.example)
+src/main/resources/application.properties
+
+# Dev screenshots
+screenshot*.png

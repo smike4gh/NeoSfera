@@ -1,0 +1,290 @@
+package com.example.taskmanager.service;
+
+import com.example.taskmanager.model.AppUser;
+import com.example.taskmanager.model.Role;
+import com.example.taskmanager.model.Task;
+import com.example.taskmanager.model.TaskComment;
+import com.example.taskmanager.model.TaskStatus;
+import com.example.taskmanager.repository.AppUserRepository;
+import com.example.taskmanager.repository.TaskCommentRepository;
+import com.example.taskmanager.repository.TaskRepository;
+import org.springframework.stereotype.Service;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+@Service
+public class TaskService {
+
+    private final TaskRepository repository;
+    private final AppUserRepository users;
+    private final TaskCommentRepository comments;
+
+    public TaskService(TaskRepository repository, AppUserRepository users,
+                       TaskCommentRepository comments) {
+        this.repository = repository;
+        this.users = users;
+        this.comments = comments;
+    }
+
+    private static boolean sameUser(AppUser a, AppUser b) {
+        return a != null && b != null && a.getId() != null && a.getId().equals(b.getId());
+    }
+
+    /**
+     * Tasks visible to the user:
+     * ADMIN — everything;
+     * MANAGER — tasks assigned to them, tasks they created and their subtasks;
+     * EXECUTOR — only tasks assigned to them.
+     */
+    public List<Task> visibleFor(AppUser user) {
+        if (user == null) {
+            return List.of();
+        }
+        List<Task> all = repository.findAll();
+        List<Task> result = new ArrayList<>();
+        for (Task t : all) {
+            if (user.getRole() == Role.ADMIN) {
+                result.add(t);
+            } else if (user.getRole() == Role.MANAGER) {
+                if (sameUser(t.getAssignee(), user) || sameUser(t.getCreatedBy(), user)) {
+                    result.add(t);
+                }
+            } else if (sameUser(t.getAssignee(), user)) {
+                result.add(t);
+            }
+        }
+        result.sort(Comparator.comparing(Task::isDone)
+                .thenComparing(t -> t.getPriority().ordinal(), Comparator.reverseOrder())
+                .thenComparing(t -> t.getDueDate() == null ? LocalDate.MAX : t.getDueDate())
+                .thenComparing(Task::getId));
+        return result;
+    }
+
+    public boolean canCreate(AppUser user) {
+        return user != null && (user.getRole() == Role.ADMIN || user.getRole() == Role.MANAGER);
+    }
+
+    /** Status may be changed by an administrator, the assignee or the task's creator. */
+    public boolean canChangeStatus(Task task, AppUser user) {
+        if (task == null || user == null) {
+            return false;
+        }
+        return user.getRole() == Role.ADMIN || sameUser(task.getAssignee(), user)
+                || sameUser(task.getCreatedBy(), user);
+    }
+
+    public boolean canDelete(Task task, AppUser user) {
+        if (user == null) {
+            return false;
+        }
+        return user.getRole() == Role.ADMIN || sameUser(task.getCreatedBy(), user);
+    }
+
+    /** Edit rights: an administrator or the task's creator. */
+    public boolean canEdit(Task task, AppUser user) {
+        if (task == null || user == null) {
+            return false;
+        }
+        return user.getRole() == Role.ADMIN || sameUser(task.getCreatedBy(), user);
+    }
+
+    /** Users selectable as assignee while editing: same as for creation, plus the current assignee. */
+    public List<AppUser> assignableForEdit(Task task, AppUser user) {
+        List<AppUser> result = new ArrayList<>(assignableFor(user));
+        if (task != null && task.getAssignee() != null
+                && result.stream().noneMatch(u -> sameUser(u, task.getAssignee()))) {
+            result.add(task.getAssignee());
+        }
+        return result;
+    }
+
+    /** Parent-task options for {@code task}: visible, active and neither itself nor its descendants. */
+    public List<Task> parentOptionsFor(Task task, AppUser user) {
+        List<Task> visible = visibleFor(user);
+        List<Task> result = new ArrayList<>();
+        Set<Long> seen = new HashSet<>();
+        Set<Long> excluded = new HashSet<>();
+        if (task != null && task.getId() != null) {
+            List<Task> all = repository.findAll();
+            excluded.add(task.getId());
+            boolean changed = true;
+            while (changed) {
+                changed = false;
+                for (Task t : all) {
+                    if (t.getParent() != null && t.getParent().getId() != null
+                            && excluded.contains(t.getParent().getId()) && excluded.add(t.getId())) {
+                        changed = true;
+                    }
+                }
+            }
+            // Keep the current parent selectable even if it is outside this user's visible set.
+            Task currentParent = task.getParent();
+            if (currentParent != null && currentParent.getId() != null
+                    && !excluded.contains(currentParent.getId()) && seen.add(currentParent.getId())) {
+                result.add(currentParent);
+            }
+        }
+        List<Task> candidates = visible.stream()
+                .filter(t -> !t.isDone() && !excluded.contains(t.getId()) && seen.add(t.getId()))
+                .sorted(Comparator.comparing(Task::getTitle, String.CASE_INSENSITIVE_ORDER))
+                .toList();
+        result.addAll(candidates);
+        return result;
+    }
+
+    /** Distinct non-empty streams of all users, alphabetically. */
+    public List<String> streamOptions() {
+        return users.findAll().stream()
+                .map(AppUser::getStream)
+                .filter(s -> s != null && !s.isBlank())
+                .map(String::trim)
+                .distinct()
+                .sorted()
+                .toList();
+    }
+
+    /** Managers (руководители) of the given stream, excluding {@code exclude} (the task creator). */
+    public List<AppUser> streamManagers(String stream, AppUser exclude) {
+        if (stream == null || stream.isBlank()) {
+            return List.of();
+        }
+        String normalized = stream.trim();
+        List<AppUser> result = new ArrayList<>();
+        for (AppUser u : users.findAll()) {
+            if (u.getRole() == Role.MANAGER && u.getStream() != null
+                    && normalized.equalsIgnoreCase(u.getStream().trim())
+                    && !sameUser(u, exclude)) {
+                result.add(u);
+            }
+        }
+        result.sort(Comparator.comparing(AppUser::displayName, String.CASE_INSENSITIVE_ORDER));
+        return result;
+    }
+
+    /** Users this user may assign tasks to. */
+    public List<AppUser> assignableFor(AppUser user) {
+        if (user == null) {
+            return List.of();
+        }
+        if (user.getRole() == Role.ADMIN) {
+            return users.findAll();
+        }
+        if (user.getRole() == Role.MANAGER) {
+            List<AppUser> result = new ArrayList<>();
+            for (AppUser u : users.findAll()) {
+                if (u.getRole() == Role.EXECUTOR || sameUser(u, user)) {
+                    result.add(u);
+                }
+            }
+            return result;
+        }
+        return List.of();
+    }
+
+    public Task add(Task task, AppUser creator) {
+        task.setId(null);
+        task.setCreatedBy(creator);
+        return repository.save(task);
+    }
+
+    public boolean update(Task changes, AppUser user) {
+        if (changes == null || changes.getId() == null || user == null) {
+            return false;
+        }
+        return repository.findById(changes.getId())
+                .filter(t -> canEdit(t, user))
+                .map(t -> {
+                    t.setTitle(changes.getTitle());
+                    t.setDescription(changes.getDescription());
+                    t.setPriority(changes.getPriority());
+                    t.setDueDate(changes.getDueDate());
+                    t.setStatus(changes.getStatus());
+                    t.setAssignee(changes.getAssignee());
+                    t.setParent(changes.getParent());
+                    repository.save(t);
+                    return true;
+                }).orElse(false);
+    }
+
+    public void delete(Task task, AppUser user) {
+        if (task == null || !canDelete(task, user)) {
+            return;
+        }
+        Long id = task.getId();
+        List<TaskComment> existing = comments.findByTaskIdOrderByCreatedAtAscIdAsc(id);
+        if (!existing.isEmpty()) {
+            comments.deleteAll(existing);
+        }
+        for (Task other : repository.findAll()) {
+            if (other.getParent() != null && id.equals(other.getParent().getId())) {
+                other.setParent(null);
+                repository.save(other);
+            }
+        }
+        repository.deleteById(id);
+    }
+
+    // ---- Comments ----
+
+    /** A user may comment on any task they can see. */
+    public boolean canComment(Task task, AppUser user) {
+        if (task == null || user == null) {
+            return false;
+        }
+        if (user.getRole() == Role.ADMIN) {
+            return true;
+        }
+        if (user.getRole() == Role.MANAGER) {
+            return sameUser(task.getAssignee(), user) || sameUser(task.getCreatedBy(), user);
+        }
+        return sameUser(task.getAssignee(), user);
+    }
+
+    public List<TaskComment> commentsFor(Task task) {
+        if (task == null || task.getId() == null) {
+            return List.of();
+        }
+        return comments.findByTaskIdOrderByCreatedAtAscIdAsc(task.getId());
+    }
+
+    public long commentCount(Task task) {
+        if (task == null || task.getId() == null) {
+            return 0;
+        }
+        return comments.countByTaskId(task.getId());
+    }
+
+    public TaskComment addComment(Task task, AppUser author, String text) {
+        if (task == null || task.getId() == null || author == null || text == null
+                || text.isBlank() || !canComment(task, author)) {
+            return null;
+        }
+        Task persisted = repository.findById(task.getId()).orElse(null);
+        if (persisted == null) {
+            return null;
+        }
+        TaskComment comment = new TaskComment();
+        comment.setTask(persisted);
+        comment.setAuthor(author);
+        comment.setText(text.trim());
+        comment.setCreatedAt(LocalDateTime.now());
+        return comments.save(comment);
+    }
+
+    public boolean changeStatus(Task task, TaskStatus status, AppUser user) {
+        if (task == null || task.getId() == null || status == null || !canChangeStatus(task, user)) {
+            return false;
+        }
+        return repository.findById(task.getId()).map(t -> {
+            t.setStatus(status);
+            repository.save(t);
+            return true;
+        }).orElse(false);
+    }
+}

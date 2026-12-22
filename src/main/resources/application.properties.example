@@ -1,0 +1,19 @@
+# Пример конфигурации.
+# Скопируйте этот файл в application.properties и подставьте свои значения.
+
+spring.application.name=task-manager
+server.port=8080
+vaadin.launch-browser=false
+logging.level.com.example.taskmanager=INFO
+
+# PostgreSQL
+spring.datasource.url=jdbc:postgresql://127.0.0.1:5432/vaadin_tasks
+spring.datasource.username=vaadin
+spring.datasource.password=CHANGE_ME
+spring.jpa.hibernate.ddl-auto=update
+spring.jpa.open-in-view=false
+
+# Первый администратор (создаётся при первом запуске, если пользователя admin ещё нет).
+# Если пароль оставить пустым, приложение сгенерирует его и напишет в лог.
+app.admin.username=admin
+app.admin.password=
