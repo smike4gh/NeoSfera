@@ -1,7 +1,7 @@
-# Менеджер задач NeoSfera на Vaadin Flow 25
+# Менеджер задач NeoSfera на Vaadin Flow 25.3
 
-Список задач с приоритетами, сроками и фильтрами. Бэкенд — Spring Boot 4.2 + PostgreSQL 16,
-UI — Vaadin Flow (Java, без единой строки JS), доступ — по логину и паролю.
+Список задач с приоритетами, сроками и фильтрами. Бэкенд — Spring Boot 4.1.3 + PostgreSQL 16,
+UI — Vaadin Flow 25.3.10 (Java 25, без единой строки JS), доступ — по логину и паролю.
 
 ## Что умеет
 
@@ -67,7 +67,7 @@ cp src/main/resources/application.properties.example src/main/resources/applicat
 ```
 
 ```bash
-export JAVA_HOME=$HOME/tools/jdk
+export JAVA_HOME=$HOME/tools/jdk25
 export PATH=$JAVA_HOME/bin:$HOME/tools/maven/bin:$PATH
 export PATH=$HOME/.hermes/tools/node-26.12.1-linux-x64/bin:$PATH
 cd ~/vaadin-taskmanager
