@@ -20,6 +20,7 @@
     <properties>
         <java.version>25</java.version>
         <vaadin.version>25.3.10</vaadin.version>
+        <postgresql.version>42.3.3</postgresql.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
 
