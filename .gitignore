@@ -13,8 +13,5 @@ src/main/frontend/generated/
 # Logs
 *.log
 
-# Local configuration with secrets (see application.properties.example)
-src/main/resources/application.properties
-
 # Dev screenshots
 screenshot*.png

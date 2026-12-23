@@ -59,12 +59,11 @@ src/main/java/com/example/taskmanager/
 
 ## Запуск (dev)
 
-Перед первым запуском создайте конфигурацию с реквизитами БД:
-
-```bash
-cp src/main/resources/application.properties.example src/main/resources/application.properties
-# и укажите пароль PostgreSQL в spring.datasource.password
-```
+Конфигурация — `src/main/resources/application.properties` (лежит в репозитории; секретов в ней нет):
+по умолчанию подключается к `jdbc:postgresql://localhost:5432/vaadin_tasks` под `vaadin`,
+а пароль БД и пароль администратора берутся из переменных окружения `DB_PASSWORD` и
+`APP_ADMIN_PASSWORD` (можно переопределить также `DB_URL`, `DB_USERNAME`, `APP_ADMIN_USERNAME`).
+Для другой базы достаточно поправить значения в файле или задать эти переменные.
 
 ```bash
 export JAVA_HOME=$HOME/tools/jdk25
@@ -85,8 +84,9 @@ systemctl --user restart vaadin-taskmanager
 
 PostgreSQL 16 установлен user-локально в `~/pgsql`, данные — `~/pgdata`,
 порт 127.0.0.1:5432, база `vaadin_tasks`, пользователь `vaadin`.
-Реквизиты подключения и пароль администратора — в `src/main/resources/application.properties`
-(`spring.datasource.*`, `app.admin.*`).
+Реквизиты подключения — в `src/main/resources/application.properties`
+(`spring.datasource.*`, `app.admin.*`); пароли на сервере передаются через переменные окружения
+`DB_PASSWORD` / `APP_ADMIN_PASSWORD` в systemd-юните `vaadin-taskmanager.service`.
 
 ### Развёртывание на новой базе (пример для PostgreSQL на Windows/Linux)
 
@@ -104,11 +104,12 @@ GRANT USAGE, CREATE ON SCHEMA tmschema TO tmuser;
 ALTER ROLE tmuser IN DATABASE tmbase SET search_path TO tmschema, public;
 ```
 
-В `src/main/resources/application.properties` указать `jdbc:postgresql://localhost:5432/tmbase`,
-`tmuser` / `tmuser_p` и при желании `app.admin.password`. Таблицы, автоинкрементный
-`task_number`, демо-пользователи и задачи создаются автоматически при первом запуске
-(`ddl-auto=update` + `DataInitializer`). Если база уже была создана старой версией приложения,
-колонка `tasks.task_number` при старте автоматически станет автоинкрементной.
+В `src/main/resources/application.properties` поправить `spring.datasource.url` на
+`jdbc:postgresql://localhost:5432/tmbase`, `spring.datasource.username=tmuser`,
+`spring.datasource.password=tmuser_p` (или задать `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`).
+Таблицы, автоинкрементный `task_number`, демо-пользователи и задачи создаются автоматически
+при первом запуске (`ddl-auto=update` + `DataInitializer`). Если база уже была создана старой
+версией приложения, колонка `tasks.task_number` при старте автоматически станет автоинкрементной.
 
 Управление:
 
