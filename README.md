@@ -88,6 +88,28 @@ PostgreSQL 16 установлен user-локально в `~/pgsql`, данн�
 Реквизиты подключения и пароль администратора — в `src/main/resources/application.properties`
 (`spring.datasource.*`, `app.admin.*`).
 
+### Развёртывание на новой базе (пример для PostgreSQL на Windows/Linux)
+
+```sql
+CREATE ROLE tmuser WITH LOGIN PASSWORD 'tmuser_p';
+CREATE DATABASE tmbase OWNER tmuser;
+```
+
+Дальше подключаться **к базе `tmbase`** (`psql -U postgres -d tmbase`), иначе схема создастся
+в базе `postgres` и приложение молча сядет в `public`:
+
+```sql
+CREATE SCHEMA tmschema AUTHORIZATION tmuser;
+GRANT USAGE, CREATE ON SCHEMA tmschema TO tmuser;
+ALTER ROLE tmuser IN DATABASE tmbase SET search_path TO tmschema, public;
+```
+
+В `src/main/resources/application.properties` указать `jdbc:postgresql://localhost:5432/tmbase`,
+`tmuser` / `tmuser_p` и при желании `app.admin.password`. Таблицы, автоинкрементный
+`task_number`, демо-пользователи и задачи создаются автоматически при первом запуске
+(`ddl-auto=update` + `DataInitializer`). Если база уже была создана старой версией приложения,
+колонка `tasks.task_number` при старте автоматически станет автоинкрементной.
+
 Управление:
 
 ```bash
