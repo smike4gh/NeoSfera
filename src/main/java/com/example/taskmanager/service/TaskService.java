@@ -17,6 +17,7 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 public class TaskService {
@@ -133,7 +134,7 @@ public class TaskService {
         List<Task> candidates = visible.stream()
                 .filter(t -> !t.isDone() && !excluded.contains(t.getId()) && seen.add(t.getId()))
                 .sorted(Comparator.comparing(Task::getTitle, String.CASE_INSENSITIVE_ORDER))
-                .toList();
+                .collect(Collectors.toList());
         result.addAll(candidates);
         return result;
     }
@@ -146,7 +147,7 @@ public class TaskService {
                 .map(String::trim)
                 .distinct()
                 .sorted()
-                .toList();
+                .collect(Collectors.toList());
     }
 
     /** Managers (руководители) of the given stream, excluding {@code exclude} (the task creator). */

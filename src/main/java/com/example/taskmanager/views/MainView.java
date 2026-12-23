@@ -40,6 +40,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @Route("")
 @PageTitle("Менеджер задач NeoSfera")
@@ -593,12 +594,7 @@ public class MainView extends BaseView {
         Task parentValue = parentFilter.getValue();
 
         List<Task> items = visible.stream()
-                .filter(t -> switch (filter) {
-                    case "Активные" -> !t.isDone();
-                    case "В работе" -> t.getStatus() == TaskStatus.IN_PROGRESS;
-                    case "Выполненные" -> t.isDone();
-                    default -> true;
-                })
+                .filter(t -> matchesFilter(t, filter))
                 .filter(t -> assigneeValue == null
                         || (t.getAssignee() != null && assigneeValue.getId() != null
                         && assigneeValue.getId().equals(t.getAssignee().getId())))
@@ -606,7 +602,7 @@ public class MainView extends BaseView {
                         || (t.getParent() != null && parentValue.getId().equals(t.getParent().getId()))
                         || parentValue.getId().equals(t.getId()))
                 .filter(t -> query.isEmpty() || t.getTitle().toLowerCase().contains(query))
-                .toList();
+                .collect(Collectors.toList());
 
         computeChildStats(visible);
         grid.setItems(flatten(items));
@@ -628,7 +624,7 @@ public class MainView extends BaseView {
                 assignees.add(a);
             }
         }
-        List<Long> ids = assignees.stream().map(AppUser::getId).toList();
+        List<Long> ids = assignees.stream().map(AppUser::getId).collect(Collectors.toList());
         if (!ids.equals(assigneeFilterIds)) {
             AppUser prev = assigneeFilter.getValue();
             assigneeFilter.setItems(assignees);
@@ -650,7 +646,7 @@ public class MainView extends BaseView {
         }
         parents.sort(java.util.Comparator.comparing(Task::getTitle,
                 String.CASE_INSENSITIVE_ORDER));
-        List<Long> pids = parents.stream().map(Task::getId).toList();
+        List<Long> pids = parents.stream().map(Task::getId).collect(Collectors.toList());
         if (!pids.equals(parentFilterIds)) {
             Task prev = parentFilter.getValue();
             parentFilter.setItems(parents);
@@ -660,6 +656,23 @@ public class MainView extends BaseView {
                         .filter(p -> Objects.equals(p.getId(), prev.getId()))
                         .findFirst().orElse(null));
             }
+        }
+    }
+
+    /** Matches a task against the «Показать» filter value (classic switch, Java 11 syntax). */
+    private boolean matchesFilter(Task task, String filter) {
+        if (filter == null) {
+            return true;
+        }
+        switch (filter) {
+            case "Активные":
+                return !task.isDone();
+            case "В работе":
+                return task.getStatus() == TaskStatus.IN_PROGRESS;
+            case "Выполненные":
+                return task.isDone();
+            default:
+                return true;
         }
     }
 
