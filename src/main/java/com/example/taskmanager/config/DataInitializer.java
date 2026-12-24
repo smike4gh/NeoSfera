@@ -334,8 +334,11 @@ public class DataInitializer implements CommandLineRunner {
 
     // ---- Справочники оргструктуры пользователей ----
 
-    private static final String[] USER_DICTIONARY_COLUMNS = {
-            "division_id", "stream_id", "cluster_id", "team_id", "team_role_id", "app_role_id"
+    private static final String[] USER_REQUIRED_DICTIONARY_COLUMNS = {
+            "stream_id", "team_id", "team_role_id", "app_role_id"
+    };
+    private static final String[] USER_OPTIONAL_DICTIONARY_COLUMNS = {
+            "division_id", "cluster_id"
     };
 
     /**
@@ -375,19 +378,27 @@ public class DataInitializer implements CommandLineRunner {
                 log.info("Пользователи переведены на справочники: {}", ids.size());
             }
         }
-        // Make the dictionary links mandatory (works on empty/fresh DB and after backfill).
+        // Mandatory dictionary links: stream, team and both roles (works on fresh DB and after backfill).
         Integer nullableCount = jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM information_schema.columns WHERE table_schema = current_schema() "
-                        + "AND table_name = 'app_users' AND column_name IN ('division_id', 'stream_id', "
-                        + "'cluster_id', 'team_id', 'team_role_id', 'app_role_id') AND is_nullable = 'YES'",
+                        + "AND table_name = 'app_users' AND column_name IN ('stream_id', 'team_id', "
+                        + "'team_role_id', 'app_role_id') AND is_nullable = 'YES'",
                 Integer.class);
         if (nullableCount != null && nullableCount > 0) {
-            for (String column : USER_DICTIONARY_COLUMNS) {
+            for (String column : USER_REQUIRED_DICTIONARY_COLUMNS) {
                 try {
                     jdbcTemplate.execute("ALTER TABLE app_users ALTER COLUMN " + column + " SET NOT NULL");
                 } catch (Exception e) {
                     log.warn("Не удалось установить NOT NULL на app_users.{}: {}", column, e.getMessage());
                 }
+            }
+        }
+        // Управление и Кластер могут быть пустыми.
+        for (String column : USER_OPTIONAL_DICTIONARY_COLUMNS) {
+            try {
+                jdbcTemplate.execute("ALTER TABLE app_users ALTER COLUMN " + column + " DROP NOT NULL");
+            } catch (Exception e) {
+                log.warn("Не удалось разрешить NULL в app_users.{}: {}", column, e.getMessage());
             }
         }
         if (hasLegacy) {

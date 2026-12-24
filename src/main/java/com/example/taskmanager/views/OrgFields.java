@@ -57,6 +57,13 @@ public class OrgFields {
 
         for (ComboBox<?> box : Arrays.asList(division, stream, cluster, team, teamRole, appRole)) {
             box.setWidthFull();
+        }
+        // Управление и Кластер необязательны и могут быть пустыми.
+        division.setRequiredIndicatorVisible(false);
+        cluster.setRequiredIndicatorVisible(false);
+        division.setClearButtonVisible(true);
+        cluster.setClearButtonVisible(true);
+        for (ComboBox<?> box : Arrays.asList(stream, team, teamRole, appRole)) {
             box.setRequiredIndicatorVisible(true);
         }
 
@@ -124,16 +131,10 @@ public class OrgFields {
         user.setAppRole(appRole.getValue());
     }
 
-    /** Returns a validation error text or null when all six values are selected. */
+    /** Returns a validation error text or null when all required values are selected. */
     public String validate() {
-        if (division.getValue() == null) {
-            return "Выберите управление";
-        }
         if (stream.getValue() == null) {
             return "Выберите стрим";
-        }
-        if (cluster.getValue() == null) {
-            return "Выберите кластер";
         }
         if (team.getValue() == null) {
             return "Выберите команду";
@@ -150,6 +151,10 @@ public class OrgFields {
     public void setReadOnly(boolean readOnly) {
         for (ComboBox<?> box : Arrays.asList(division, stream, cluster, team, teamRole, appRole)) {
             box.setReadOnly(readOnly);
+        }
+        division.setRequiredIndicatorVisible(false);
+        cluster.setRequiredIndicatorVisible(false);
+        for (ComboBox<?> box : Arrays.asList(stream, team, teamRole, appRole)) {
             box.setRequiredIndicatorVisible(!readOnly);
         }
     }
@@ -184,8 +189,12 @@ public class OrgFields {
         List<Cluster> items = filteredClusters(stream.getValue());
         loading = true;
         Cluster current = cluster.getValue();
+        Cluster matched = match(items, current, Cluster::getId);
         cluster.setItems(items);
-        cluster.setValue(match(items, current, Cluster::getId));
+        cluster.setValue(matched);
+        if (current != null && matched == null) {
+            team.clear();
+        }
         loading = false;
         refreshTeams();
     }
@@ -201,7 +210,10 @@ public class OrgFields {
 
     private List<Stream> filteredStreams(Division d) {
         List<Stream> result = new ArrayList<>();
-        if (d != null && d.getId() != null) {
+        if (d == null || d.getId() == null) {
+            // Управление не выбрано — доступны все стримы справочника.
+            result.addAll(streams.findAll());
+        } else {
             for (Stream s : streams.findAll()) {
                 if (s.getDivision() != null && d.getId().equals(s.getDivision().getId())) {
                     result.add(s);
@@ -227,7 +239,10 @@ public class OrgFields {
 
     private List<Team> filteredTeams(Cluster c) {
         List<Team> result = new ArrayList<>();
-        if (c != null && c.getId() != null) {
+        if (c == null || c.getId() == null) {
+            // Кластер не выбран — доступны все команды справочника.
+            result.addAll(teams.findAll());
+        } else {
             for (Team t : teams.findAll()) {
                 if (t.getCluster() != null && c.getId().equals(t.getCluster().getId())) {
                     result.add(t);
