@@ -215,7 +215,7 @@ public class OrgFields {
             result.addAll(streams.findAll());
         } else {
             for (Stream s : streams.findAll()) {
-                if (s.getDivision() != null && d.getId().equals(s.getDivision().getId())) {
+                if (s.getDivision() == null || d.getId().equals(s.getDivision().getId())) {
                     result.add(s);
                 }
             }
@@ -226,9 +226,11 @@ public class OrgFields {
 
     private List<Cluster> filteredClusters(Stream s) {
         List<Cluster> result = new ArrayList<>();
-        if (s != null && s.getId() != null) {
+        if (s == null || s.getId() == null) {
+            result.addAll(clusters.findAll());
+        } else {
             for (Cluster c : clusters.findAll()) {
-                if (c.getStream() != null && s.getId().equals(c.getStream().getId())) {
+                if (c.getStream() == null || s.getId().equals(c.getStream().getId())) {
                     result.add(c);
                 }
             }
@@ -244,7 +246,7 @@ public class OrgFields {
             result.addAll(teams.findAll());
         } else {
             for (Team t : teams.findAll()) {
-                if (t.getCluster() != null && c.getId().equals(t.getCluster().getId())) {
+                if (t.getCluster() == null || c.getId().equals(t.getCluster().getId())) {
                     result.add(t);
                 }
             }

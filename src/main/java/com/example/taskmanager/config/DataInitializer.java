@@ -31,6 +31,7 @@ import org.springframework.stereotype.Component;
 
 import java.security.SecureRandom;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -41,6 +42,85 @@ public class DataInitializer implements CommandLineRunner {
     private static final Logger log = LoggerFactory.getLogger(DataInitializer.class);
     private static final String MANAGER_PASSWORD = "Manager2026!";
     private static final String EXECUTOR_PASSWORD = "Exec2026!";
+
+    // Справочник «Стрим»
+    private static final String STREAM_BROKER =
+            "Сопровождение брокерских, инвестиционных, кредитных и CRM-сервисов (УСиЭСКБ)";
+    private static final String STREAM_KIB = "Сопровождение систем КИБ (УСиЭСКБ)";
+    private static final String STREAM_SMB = "Сопровождение систем СМБ (УСиЭСКБ)";
+    private static final String[] STREAM_NAMES = {STREAM_BROKER, STREAM_KIB, STREAM_SMB};
+
+    // Справочник «Кластер»
+    private static final String CLUSTER_BROKER = "Брокерское обслуживание";
+    private static final String CLUSTER_INVEST = "Инвестиционный и кредитно-депозитный бизнес";
+    private static final String CLUSTER_CRM =
+            "Кластер корпоративного CRM и сервисов управления данными ЮЛ";
+    private static final String[] CLUSTER_NAMES = {CLUSTER_BROKER, CLUSTER_INVEST, CLUSTER_CRM};
+
+    // Устаревшие демо-значения, заменяемые миграцией
+    private static final String[] RETIRED_STREAM_NAMES = {"Управление", "Продажи", "Маркетинг"};
+    private static final String[] RETIRED_CLUSTER_NAMES = {
+            "Кластер корпоративных продаж", "Кластер розничных продаж",
+            "Кластер интернет-маркетинга", "Кластер административный"
+    };
+
+    // Справочник «Команда»
+    private static final String[] TEAM_NAMES = {
+            "Агентский канал и сервисы для бизнеса прикладное сопровождение",
+            "АРМ КЦ и Лиды ЮЛ прикладное сопровождение",
+            "ВРКО КИБ прикладное сопровождение",
+            "Гарантии и кредитные процессы прикладное сопровождение",
+            "Дежурная смена брокерского обслуживания",
+            "Дежурная смена КИБ",
+            "Дежурная смена СМБ",
+            "Депозиты КИБ прикладное сопровождение",
+            "Интернет банк КИБ прикладное сопровождение",
+            "Интернет Банк прикладное сопровождение",
+            "Кассовые и казначейские операции КИБ прикладное сопровождение",
+            "Команда управления стрима Сопровождение брокерских, инвестиционных, кредитных и CRM-сервисов (УСиЭСКБ)",
+            "Команда управления стрима Сопровождение систем КИБ (УСиЭСКБ)",
+            "Команда управления стрима Сопровождение систем СМБ (УСиЭСКБ)",
+            "Мобильный банк и электронная коммерция прикладное сопровождение",
+            "Онбординг КИБ прикладное сопровождение",
+            "Онбординг прикладное сопровождение",
+            "Поддержка Digital Credit",
+            "Поддержка бэк-офиса инвестиционного бизнеса",
+            "Поддержка бэк-офисных операций брокерского бизнеса",
+            "Поддержка движения денежных средств брокерского бизнеса",
+            "Поддержка движения ценных бумаг брокерского бизнеса",
+            "Поддержка клиентов ДБО ЮЛ 1",
+            "Поддержка клиентов ДБО ЮЛ 2",
+            "Поддержка клиентов ДБО ЮЛ СМБ",
+            "Поддержка кредитно-депозитного бизнеса",
+            "Поддержка МДМ ЮЛ",
+            "Поддержка мобильных решений брокерского бизнеса",
+            "Поддержка онбординга клиентов брокерского бизнеса",
+            "Поддержка оркестрации операций брокерского бизнеса",
+            "Поддержка пользователей корпоративного CRM",
+            "Поддержка Портала корпоративного бизнеса",
+            "Поддержка процессов кредитных рисков",
+            "Поддержка сервисов AXIOMA",
+            "Поддержка сервисов коммуникаций брокерского бизнеса",
+            "Поддержка систем торгового зала",
+            "Поддержка торговых платформ брокерского бизнеса",
+            "Поддержка торговых решений брокерского бизнеса",
+            "Регулярный бизнес прикладное сопровождение",
+            "Рублевые платежи КИБ прикладное сопровождение",
+            "Сопровождение продуктов срочного привлечения",
+            "Сопровождение процессов ВЭД",
+            "Сопровождение сервисов депозитария",
+            "Стрим Сопровождение брокерских, инвестиционных, кредитных и CRM-сервисов (УСиЭСКБ)",
+            "Стрим Сопровождение систем КИБ (УСиЭСКБ)",
+            "Стрим Сопровождение систем СМБ (УСиЭСКБ)",
+            "Тарифы и пакетные продукты",
+            "ФРКК прикладное сопровождение",
+            "Фронтальные системы зарубежных филиалов прикладное сопровождение",
+            "ЭДО КИБ прикладное сопровождение"
+    };
+    private static final String[] RETIRED_TEAM_NAMES = {
+            "Команда корпоративных продаж", "Команда розничных продаж",
+            "Команда маркетинга", "Команда управления"
+    };
 
     private final TaskRepository taskRepository;
     private final AppUserRepository userRepository;
@@ -83,7 +163,9 @@ public class DataInitializer implements CommandLineRunner {
     public void run(String... args) {
         ensureTaskNumberIdentity();
         seedDictionaries();
+        migrateStreamsAndClusters();
         migrateTeamRoles();
+        migrateTeams();
         applyDictionaryComments();
         migrateUserDictionaries();
         AppUser admin = userRepository.findByUsername(adminUsername).orElse(null);
@@ -94,7 +176,7 @@ public class DataInitializer implements CommandLineRunner {
             admin = new AppUser(adminUsername, passwordEncoder.encode(password));
             admin.setFullName("Администратор Системы");
             admin.setEmail("admin@neosfera.ru");
-            applyOrganization(admin, "Управление", Role.ADMIN);
+            applyOrganization(admin, STREAM_BROKER, Role.ADMIN);
             admin = userRepository.save(admin);
             log.info("Создан пользователь '{}'", adminUsername);
             if (adminPassword == null || adminPassword.isBlank()) {
@@ -103,23 +185,22 @@ public class DataInitializer implements CommandLineRunner {
         }
         // Backfill profile fields for the account created by an older version of the app.
         if (admin.getFullName() == null || admin.getEmail() == null || admin.getStream() == null
-                || admin.getDivision() == null || admin.getAppRole() == null) {
+                || admin.getTeam() == null || admin.getTeamRole() == null || admin.getAppRole() == null) {
             if (admin.getFullName() == null) admin.setFullName("Администратор Системы");
             if (admin.getEmail() == null) admin.setEmail("admin@neosfera.ru");
-            if (admin.getStream() == null || admin.getDivision() == null
-                    || admin.getCluster() == null || admin.getTeam() == null
+            if (admin.getStream() == null || admin.getTeam() == null
                     || admin.getTeamRole() == null || admin.getAppRole() == null) {
-                applyOrganization(admin, "Управление", Role.ADMIN);
+                applyOrganization(admin, STREAM_BROKER, Role.ADMIN);
             }
             admin = userRepository.save(admin);
         }
 
         AppUser manager = ensureUser("manager", MANAGER_PASSWORD, Role.MANAGER,
-                "Петров Пётр Петрович", "manager@neosfera.ru", "Продажи");
+                "Петров Пётр Петрович", "manager@neosfera.ru", STREAM_KIB);
         AppUser executor1 = ensureUser("executor1", EXECUTOR_PASSWORD, Role.EXECUTOR,
-                "Иванов Иван Иванович", "executor1@neosfera.ru", "Продажи");
+                "Иванов Иван Иванович", "executor1@neosfera.ru", STREAM_KIB);
         AppUser executor2 = ensureUser("executor2", EXECUTOR_PASSWORD, Role.EXECUTOR,
-                "Сидорова Анна Сергеевна", "executor2@neosfera.ru", "Маркетинг");
+                "Сидорова Анна Сергеевна", "executor2@neosfera.ru", STREAM_SMB);
 
         if (taskRepository.count() == 0) {
             saveTask("Подготовить квартальный отчёт",
@@ -204,23 +285,16 @@ public class DataInitializer implements CommandLineRunner {
         Division marketingDivision = ensureDivision("Управление маркетинга",
                 "Маркетинг и продвижение");
 
-        Stream adminStream = ensureStream("Управление", "Административное управление", adminDivision);
-        Stream salesStream = ensureStream("Продажи", "Продажи и работа с клиентами", salesDivision);
-        Stream marketingStream = ensureStream("Маркетинг", "Маркетинг и продвижение", marketingDivision);
+        for (String name : STREAM_NAMES) {
+            ensureStream(name, null, null);
+        }
+        for (String name : CLUSTER_NAMES) {
+            ensureCluster(name, null, null);
+        }
 
-        Cluster corporateCluster = ensureCluster("Кластер корпоративных продаж",
-                "Крупные клиенты (B2B)", salesStream);
-        Cluster retailCluster = ensureCluster("Кластер розничных продаж",
-                "Частные клиенты (B2C)", salesStream);
-        Cluster marketingCluster = ensureCluster("Кластер интернет-маркетинга",
-                "Digital-продвижение", marketingStream);
-        Cluster administrativeCluster = ensureCluster("Кластер административный",
-                "Обеспечение работы управления", adminStream);
-
-        ensureTeam("Команда корпоративных продаж", "Продажи B2B", corporateCluster);
-        ensureTeam("Команда розничных продаж", "Продажи B2C", retailCluster);
-        ensureTeam("Команда маркетинга", "Digital-продвижение", marketingCluster);
-        ensureTeam("Команда управления", "Административная поддержка", administrativeCluster);
+        for (String name : TEAM_NAMES) {
+            ensureTeam(name, null, null);
+        }
 
         ensureTeamRole("ИТ-куратор стрима", null);
         ensureTeamRole("ИТ-лидер кластера", null);
@@ -413,6 +487,135 @@ public class DataInitializer implements CommandLineRunner {
     }
 
     /**
+     * Replaces the old demo teams with the reference list and re-assigns users
+     * whose team pointed to a retired row.
+     */
+    private void migrateTeams() {
+        boolean hasRetired = false;
+        for (String name : RETIRED_TEAM_NAMES) {
+            if (teamRepository.findByName(name).isPresent()) {
+                hasRetired = true;
+                break;
+            }
+        }
+        if (!hasRetired) {
+            return;
+        }
+        int reassigned = 0;
+        for (AppUser u : userRepository.findAll()) {
+            String currentTeam = u.getTeam() == null ? null : u.getTeam().getName();
+            if (u.getTeam() == null || isRetiredTeam(currentTeam)) {
+                Team target = semanticTeamFor(u.getStream(), u.getRole());
+                if (target != null) {
+                    u.setTeam(target);
+                    userRepository.save(u);
+                    reassigned++;
+                }
+            }
+        }
+        for (String name : RETIRED_TEAM_NAMES) {
+            teamRepository.findByName(name).ifPresent(teamRepository::delete);
+        }
+        log.info("Справочник «Команда»: устаревшие значения заменены, пользователей переназначено: {}", reassigned);
+    }
+
+    private static boolean isRetiredTeam(String name) {
+        if (name == null) {
+            return false;
+        }
+        for (String retired : RETIRED_TEAM_NAMES) {
+            if (retired.equals(name)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Picks a team from the dictionary matching the user's stream and application role. */
+    private Team semanticTeamFor(Stream stream, Role role) {
+        String streamName = stream == null ? null : stream.getName();
+        if (streamName != null && !streamName.isBlank()) {
+            String trimmed = streamName.trim();
+            if (role != null && role != Role.EXECUTOR) {
+                Team management = teamRepository.findByName("Команда управления стрима " + trimmed).orElse(null);
+                if (management != null) {
+                    return management;
+                }
+            }
+            if (STREAM_KIB.equalsIgnoreCase(trimmed)) {
+                Team t = teamRepository.findByName("ВРКО КИБ прикладное сопровождение").orElse(null);
+                if (t != null) {
+                    return t;
+                }
+            } else if (STREAM_SMB.equalsIgnoreCase(trimmed)) {
+                Team t = teamRepository.findByName("Дежурная смена СМБ").orElse(null);
+                if (t != null) {
+                    return t;
+                }
+            } else if (STREAM_BROKER.equalsIgnoreCase(trimmed)) {
+                Team t = teamRepository.findByName("Дежурная смена брокерского обслуживания").orElse(null);
+                if (t != null) {
+                    return t;
+                }
+            }
+        }
+        List<Team> all = new ArrayList<>(teamRepository.findAll());
+        all.sort(Comparator.comparing(Team::getId));
+        return all.isEmpty() ? null : all.get(0);
+    }
+
+    /**
+     * Replaces the old demo streams/clusters with the values from the reference lists and
+     * re-points users and teams to the new dictionary rows (by position; extra clusters → NULL).
+     */
+    private void migrateStreamsAndClusters() {
+        List<Stream> newStreams = new ArrayList<>();
+        for (String name : STREAM_NAMES) {
+            streamRepository.findByName(name).ifPresent(newStreams::add);
+        }
+        int migratedStreams = 0;
+        for (int i = 0; i < RETIRED_STREAM_NAMES.length; i++) {
+            Stream old = streamRepository.findByName(RETIRED_STREAM_NAMES[i]).orElse(null);
+            if (old == null || newStreams.isEmpty()) {
+                continue;
+            }
+            Long targetId = newStreams.get(Math.min(i, newStreams.size() - 1)).getId();
+            jdbcTemplate.update("update app_users set stream_id = ? where stream_id = ?", targetId, old.getId());
+            jdbcTemplate.update("update clusters set stream_id = ? where stream_id = ?", targetId, old.getId());
+            streamRepository.deleteById(old.getId());
+            migratedStreams++;
+        }
+        if (migratedStreams > 0) {
+            log.info("Справочник «Стрим»: устаревшие значения заменены ({})", migratedStreams);
+        }
+
+        List<Cluster> newClusters = new ArrayList<>();
+        for (String name : CLUSTER_NAMES) {
+            clusterRepository.findByName(name).ifPresent(newClusters::add);
+        }
+        int migratedClusters = 0;
+        for (int i = 0; i < RETIRED_CLUSTER_NAMES.length; i++) {
+            Cluster old = clusterRepository.findByName(RETIRED_CLUSTER_NAMES[i]).orElse(null);
+            if (old == null) {
+                continue;
+            }
+            Long targetId = i < newClusters.size() ? newClusters.get(i).getId() : null;
+            if (targetId == null) {
+                jdbcTemplate.update("update app_users set cluster_id = null where cluster_id = ?", old.getId());
+                jdbcTemplate.update("update teams set cluster_id = null where cluster_id = ?", old.getId());
+            } else {
+                jdbcTemplate.update("update app_users set cluster_id = ? where cluster_id = ?", targetId, old.getId());
+                jdbcTemplate.update("update teams set cluster_id = ? where cluster_id = ?", targetId, old.getId());
+            }
+            clusterRepository.deleteById(old.getId());
+            migratedClusters++;
+        }
+        if (migratedClusters > 0) {
+            log.info("Справочник «Кластер»: устаревшие значения заменены ({})", migratedClusters);
+        }
+    }
+
+    /**
      * Retires the old demo team roles («Руководитель команды», «Заместитель руководителя команды»):
      * reassigns affected users to «Лидер команды» and removes those dictionary rows.
      */
@@ -441,7 +644,8 @@ public class DataInitializer implements CommandLineRunner {
 
     /** Assigns the whole org chain (Управление → Стрим → Кластер → Команда) and both roles. */
     private void applyOrganization(AppUser user, String streamName, Role role) {
-        List<Stream> allStreams = streamRepository.findAll();
+        List<Stream> allStreams = new ArrayList<>(streamRepository.findAll());
+        allStreams.sort(Comparator.comparing(Stream::getId));
         Stream targetStream = null;
         if (streamName != null && !streamName.isBlank()) {
             String wanted = streamName.trim();
@@ -451,11 +655,26 @@ public class DataInitializer implements CommandLineRunner {
                     break;
                 }
             }
+            // Старые названия демо-стримов сопоставляются с новыми по порядку.
+            if (targetStream == null) {
+                for (int i = 0; i < RETIRED_STREAM_NAMES.length && i < STREAM_NAMES.length; i++) {
+                    if (RETIRED_STREAM_NAMES[i].equalsIgnoreCase(wanted)) {
+                        for (Stream s : allStreams) {
+                            if (s.getName() != null && s.getName().trim().equalsIgnoreCase(STREAM_NAMES[i])) {
+                                targetStream = s;
+                                break;
+                            }
+                        }
+                        break;
+                    }
+                }
+            }
         }
         if (targetStream == null && !allStreams.isEmpty()) {
-            targetStream = allStreams.stream().min(Comparator.comparing(Stream::getId)).orElse(null);
+            targetStream = allStreams.get(0);
         }
         user.setStream(targetStream);
+        int streamIndex = Math.max(allStreams.indexOf(targetStream), 0);
 
         Division division = targetStream == null ? null : targetStream.getDivision();
         if (division == null) {
@@ -464,37 +683,33 @@ public class DataInitializer implements CommandLineRunner {
         }
         user.setDivision(division);
 
+        List<Cluster> allClusters = new ArrayList<>(clusterRepository.findAll());
+        allClusters.sort(Comparator.comparing(Cluster::getId));
         Cluster cluster = null;
         if (targetStream != null && targetStream.getId() != null) {
-            for (Cluster c : clusterRepository.findAll()) {
-                if (c.getStream() != null && targetStream.getId().equals(c.getStream().getId())
-                        && (cluster == null || c.getId() < cluster.getId())) {
+            for (Cluster c : allClusters) {
+                if (c.getStream() != null && targetStream.getId().equals(c.getStream().getId())) {
                     cluster = c;
+                    break;
                 }
             }
         }
-        if (cluster == null) {
-            cluster = clusterRepository.findAll().stream()
-                    .min(Comparator.comparing(Cluster::getId)).orElse(null);
+        if (cluster == null && !allClusters.isEmpty()) {
+            cluster = allClusters.get(Math.min(streamIndex, allClusters.size() - 1));
         }
         user.setCluster(cluster);
-
-        Team team = null;
-        if (cluster != null && cluster.getId() != null) {
-            for (Team t : teamRepository.findAll()) {
-                if (t.getCluster() != null && cluster.getId().equals(t.getCluster().getId())
-                        && (team == null || t.getId() < team.getId())) {
-                    team = t;
-                }
-            }
-        }
+        Role effectiveRole = role == null ? Role.EXECUTOR : role;
+        Team team = semanticTeamFor(targetStream, effectiveRole);
         if (team == null) {
-            team = teamRepository.findAll().stream()
-                    .min(Comparator.comparing(Team::getId)).orElse(null);
+            List<Team> allTeams = new ArrayList<>(teamRepository.findAll());
+            allTeams.sort(Comparator.comparing(Team::getId));
+            int clusterIndex = Math.max(allClusters.indexOf(cluster), 0);
+            if (!allTeams.isEmpty()) {
+                team = allTeams.get(Math.min(clusterIndex, allTeams.size() - 1));
+            }
         }
         user.setTeam(team);
 
-        Role effectiveRole = role == null ? Role.EXECUTOR : role;
         String teamRoleName = effectiveRole == Role.EXECUTOR
                 ? "Участник команды" : "Лидер команды";
         TeamRole teamRole = teamRoleRepository.findByName(teamRoleName).orElse(null);
