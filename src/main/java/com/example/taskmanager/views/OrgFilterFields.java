@@ -70,6 +70,13 @@ public class OrgFilterFields {
         return teamRole.getValue();
     }
 
+    /** Enables/disables all five filter fields (e.g. when an assignee is selected). */
+    public void setEnabled(boolean enabled) {
+        for (ComboBox<?> box : getCombos()) {
+            box.setEnabled(enabled);
+        }
+    }
+
     /** True when none of the filter fields is selected. */
     public boolean isEmpty() {
         return division.getValue() == null && stream.getValue() == null

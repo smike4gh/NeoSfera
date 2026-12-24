@@ -12,6 +12,7 @@ import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.html.H2;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.icon.Icon;
 import com.vaadin.flow.component.icon.VaadinIcon;
@@ -39,10 +40,12 @@ public abstract class BaseView extends VerticalLayout {
         this.notificationHub = notificationHub;
         this.appVersion = buildInfo == null || buildInfo.getVersion() == null ? "" : buildInfo.getVersion();
         this.buildDate = buildInfo == null || buildInfo.getBuildDate() == null ? "" : buildInfo.getBuildDate();
-        setSizeFull();
+        addClassName("app-root");
+        setWidthFull();
         setPadding(true);
         setSpacing(true);
-        getStyle().set("max-width", "1320px").set("margin", "0 auto");
+        getStyle().set("max-width", "1380px").set("margin", "0 auto")
+                .set("min-height", "100vh");
     }
 
     @Override
@@ -119,39 +122,52 @@ public abstract class BaseView extends VerticalLayout {
                 .anyMatch(a -> "ROLE_MANAGER".equals(a.getAuthority()));
     }
 
+    /** Page heading with title, subtitle and optional right-side actions. */
+    protected HorizontalLayout buildPageHeading(String title, String subtitle, Component... actions) {
+        H2 heading = new H2(title);
+        heading.addClassName("app-page-title");
+        VerticalLayout headingBox = new VerticalLayout();
+        headingBox.addClassName("app-page-heading");
+        headingBox.setPadding(false);
+        headingBox.setSpacing(false);
+        headingBox.add(heading);
+        if (subtitle != null && !subtitle.isBlank()) {
+            Span sub = new Span(subtitle);
+            sub.addClassName("app-page-subtitle");
+            headingBox.add(sub);
+        }
+        HorizontalLayout header = new HorizontalLayout(headingBox);
+        header.addClassName("app-page-header");
+        header.setWidthFull();
+        header.setAlignItems(FlexComponent.Alignment.END);
+        header.setFlexGrow(1, headingBox);
+        for (Component action : actions) {
+            if (action != null) {
+                header.add(action);
+            }
+        }
+        return header;
+    }
+
     protected Component buildTopBar(Class<?> activeView) {
         Span brand = new Span("Менеджер задач NeoSfera");
-        brand.getStyle()
-                .set("font-size", "clamp(24px, 3vw, 32px)")
-                .set("font-weight", "700")
-                .set("letter-spacing", "0.2px")
-                .set("line-height", "1.15")
-                .set("text-align", "center")
-                .set("color", "var(--lumo-body-text-color)");
+        brand.addClassName("app-brand");
 
         Span version = new Span("v" + (appVersion.isBlank() ? "dev" : appVersion));
-        version.getStyle()
-                .set("font-size", "12px")
-                .set("font-weight", "600")
-                .set("letter-spacing", "0.3px")
-                .set("color", "var(--lumo-secondary-text-color)")
-                .set("white-space", "nowrap");
+        version.addClassName("app-version");
         if (!buildDate.isBlank()) {
             version.getElement().setAttribute("title", "Сборка от " + buildDate);
         }
-        Span brandSpacer = new Span();
+        Span brandSpacer = new Span(" ");
         Div brandRow = new Div(version, brand, brandSpacer);
-        brandRow.getStyle()
-                .set("display", "grid")
-                .set("grid-template-columns", "1fr auto 1fr")
-                .set("align-items", "center")
-                .set("width", "100%");
+        brandRow.addClassName("app-brand-row");
 
         Tab tasksTab = new Tab("Задачи");
         Tab usersTab = new Tab("Пользователи");
         Tab profileTab = new Tab("Профиль");
 
         Tabs tabs = new Tabs();
+        tabs.addClassName("app-tabs");
         tabs.add(tasksTab);
         if (isAdmin() || isManager()) {
             tabs.add(usersTab);
@@ -178,15 +194,17 @@ public abstract class BaseView extends VerticalLayout {
             }
         });
         HorizontalLayout nav = new HorizontalLayout(tabs);
+        nav.addClassName("app-nav");
         nav.setAlignItems(FlexComponent.Alignment.CENTER);
-        nav.setSpacing(true);
+        nav.setSpacing(false);
 
         Span user = new Span("Вы: " + currentUsername());
-        user.getStyle().set("color", "var(--lumo-secondary-text-color)");
+        user.addClassName("app-user-chip");
 
         Button notifications = new Button();
         notifications.setIcon(new Icon(VaadinIcon.BELL_O));
         notifications.addThemeVariants(ButtonVariant.LUMO_TERTIARY_INLINE);
+        notifications.addClassName("app-icon-btn");
         notifications.setTooltipText("Включить уведомления в браузере");
         notifications.getElement().setAttribute("aria-label", "Включить уведомления в браузере");
         notifications.getElement().executeJs(
@@ -196,11 +214,13 @@ public abstract class BaseView extends VerticalLayout {
 
         Button logout = new Button("Выйти", e -> logout());
         logout.addThemeVariants(ButtonVariant.LUMO_TERTIARY_INLINE);
+        logout.addClassName("app-logout-btn");
 
         AppUser me = baseUsers == null ? null : baseUsers.get();
         ThemeMode startMode = me == null ? ThemeMode.DARK : me.getTheme();
         Button themeToggle = new Button();
         themeToggle.addThemeVariants(ButtonVariant.LUMO_TERTIARY_INLINE);
+        themeToggle.addClassName("app-theme-btn");
         themeToggle.getElement().setAttribute("aria-label", "Переключить тему");
         applyThemeButton(themeToggle, startMode);
         themeToggle.addClickListener(e -> {
@@ -220,22 +240,21 @@ public abstract class BaseView extends VerticalLayout {
         });
 
         HorizontalLayout right = new HorizontalLayout(user, notifications, themeToggle, logout);
+        right.addClassName("app-actions");
         right.setAlignItems(FlexComponent.Alignment.CENTER);
-        right.setSpacing(true);
+        right.setSpacing(false);
 
         HorizontalLayout bar = new HorizontalLayout(nav, right);
+        bar.addClassName("app-nav-row");
         bar.setWidthFull();
         bar.setJustifyContentMode(FlexComponent.JustifyContentMode.BETWEEN);
         bar.setAlignItems(FlexComponent.Alignment.CENTER);
-        bar.getStyle()
-                .set("border-bottom", "1px solid var(--lumo-contrast-10pct)")
-                .set("padding-bottom", "8px");
 
         VerticalLayout header = new VerticalLayout(brandRow, bar);
+        header.addClassName("app-header");
         header.setPadding(false);
         header.setSpacing(false);
         header.setWidthFull();
-        header.getStyle().set("gap", "8px");
         return header;
     }
 

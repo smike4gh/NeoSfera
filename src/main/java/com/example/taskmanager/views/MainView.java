@@ -25,6 +25,8 @@ import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.H2;
 import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.icon.Icon;
+import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.orderedlayout.FlexComponent;
 import com.vaadin.flow.component.orderedlayout.FlexLayout;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
@@ -67,7 +69,7 @@ public class MainView extends BaseView {
     private final TeamRepository teamRepo;
     private final TeamRoleRepository teamRoleRepo;
     private final Grid<Task> grid = new Grid<>(Task.class, false);
-    private final Span stats = new Span();
+    private final Div statsRow = new Div();
     private final TextField searchField = new TextField();
     private final ComboBox<String> filterBox = new ComboBox<>("Показать");
     private final ComboBox<AppUser> assigneeFilter = new ComboBox<>("Исполнитель");
@@ -95,39 +97,34 @@ public class MainView extends BaseView {
 
         add(buildTopBar(MainView.class));
         add(buildHeading(user));
-        if (service.canCreate(user)) {
-            add(buildAddButton(user));
-        } else if (user != null) {
+        if (user != null && !service.canCreate(user)) {
             Span hint = new Span("Вам назначены задачи. Меняйте статус в колонке «Статус».");
-            hint.getStyle().set("color", "var(--lumo-secondary-text-color)");
+            hint.addClassName("app-card-hint");
             add(hint);
         }
-        add(buildToolbar(), buildGrid(user));
+        statsRow.addClassName("app-stats");
+        add(statsRow);
+        add(buildToolbar(), buildTableCard(user));
         refresh(user);
     }
 
     private HorizontalLayout buildHeading(AppUser user) {
-        H2 heading = new H2("Задачи");
-        heading.getStyle().set("margin", "0");
-        String role = user == null ? "" : " · " + user.getRole().getLabel();
-        Span roleSpan = new Span((user == null ? "" : user.displayName()) + role);
-        roleSpan.getStyle().set("color", "var(--lumo-secondary-text-color)");
-        stats.getStyle().set("color", "var(--lumo-secondary-text-color)");
-        HorizontalLayout header = new HorizontalLayout(heading, roleSpan, stats);
-        header.setWidthFull();
-        header.setAlignItems(FlexComponent.Alignment.BASELINE);
-        header.setSpacing(true);
-        header.setFlexGrow(1, stats);
-        return header;
+        String subtitle = user == null ? "" : user.displayName() + " · " + user.getRole().getLabel();
+        Button add = null;
+        if (service.canCreate(user)) {
+            add = new Button("Создать задачу", new Icon(VaadinIcon.PLUS));
+            add.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+            add.addClassName("app-primary");
+            add.addClickListener(e -> openTaskDialog(null, user));
+        }
+        return buildPageHeading("Задачи", subtitle, add);
     }
 
-    private HorizontalLayout buildAddButton(AppUser user) {
-        Button add = new Button("Создать задачу");
-        add.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
-        add.addClickListener(e -> openTaskDialog(null, user));
-        HorizontalLayout row = new HorizontalLayout(add);
-        row.setPadding(false);
-        return row;
+    private Div buildTableCard(AppUser user) {
+        Div card = new Div(buildGrid(user));
+        card.addClassName("app-table-card");
+        card.setWidthFull();
+        return card;
     }
 
     private HorizontalLayout buildToolbar() {
@@ -160,20 +157,23 @@ public class MainView extends BaseView {
             }
         });
 
-        searchField.setPlaceholder("Поиск по названию…");
+        searchField.setLabel("Поиск");
+        searchField.setPlaceholder("Название задачи…");
         searchField.setClearButtonVisible(true);
         searchField.setValueChangeMode(ValueChangeMode.LAZY);
         searchField.addValueChangeListener(e -> refresh(currentUsers.get()));
         searchField.setWidth("240px");
 
         HorizontalLayout toolbar = new HorizontalLayout(filterBox, assigneeFilter, parentFilter, searchField);
-        toolbar.setAlignItems(FlexComponent.Alignment.BASELINE);
-        toolbar.getStyle().set("flex-wrap", "wrap");
+        toolbar.addClassName("app-toolbar");
+        toolbar.setAlignItems(FlexComponent.Alignment.END);
         return toolbar;
     }
 
     private Grid<Task> buildGrid(AppUser user) {
-        grid.setSizeFull();
+        grid.setWidthFull();
+        grid.setHeight("auto");
+        grid.setAllRowsVisible(true);
 
         grid.addColumn(t -> t.getNumber() == null ? "" : t.getNumber())
                 .setHeader("№").setSortable(true)
@@ -187,6 +187,8 @@ public class MainView extends BaseView {
                 status.setItemLabelGenerator(TaskStatus::getLabel);
                 status.setValue(task.getStatus());
                 status.setWidth("150px");
+                status.addClassName("status-combo");
+                status.getElement().getThemeList().add("small");
                 status.getElement().setAttribute("aria-label", "Статус");
                 status.addValueChangeListener(e -> {
                     if (e.isFromClient() && e.getValue() != null
@@ -198,12 +200,8 @@ public class MainView extends BaseView {
                 return status;
             }
             Span badge = new Span(task.getStatus().getLabel());
-            badge.getStyle()
-                    .set("padding", "2px 8px")
-                    .set("border-radius", "10px")
-                    .set("font-size", "var(--lumo-font-size-xs)")
-                    .set("color", "white")
-                    .set("background", task.getStatus().getColor());
+            badge.addClassName("badge");
+            badge.addClassName(statusBadgeClass(task.getStatus()));
             return badge;
         }).setHeader("Статус").setAutoWidth(true).setFlexGrow(0);
 
@@ -226,8 +224,9 @@ public class MainView extends BaseView {
             head.setAlignItems(FlexComponent.Alignment.CENTER);
             if (parentIdsInView.contains(task.getId())) {
                 boolean collapsed = collapsedIds.contains(task.getId());
-                Button toggle = new Button(collapsed ? "▸" : "▾");
+                Button toggle = new Button(new Icon(collapsed ? VaadinIcon.ANGLE_RIGHT : VaadinIcon.ANGLE_DOWN));
                 toggle.addThemeVariants(ButtonVariant.LUMO_TERTIARY_INLINE, ButtonVariant.LUMO_SMALL);
+                toggle.addClassName("app-ghost");
                 toggle.getElement().setAttribute("aria-label",
                         collapsed ? "Развернуть подзадачи" : "Свернуть подзадачи");
                 toggle.getElement().setAttribute("title",
@@ -256,7 +255,7 @@ public class MainView extends BaseView {
                 box.add(desc);
             }
             return box;
-        }).setHeader("Задача").setSortable(true).setComparator(Task::getTitle).setFlexGrow(2);
+        }).setHeader("Задача").setSortable(true).setComparator(Task::getTitle).setFlexGrow(3);
 
         grid.addComponentColumn(task -> {
             int[] st = childStats.get(task.getId());
@@ -280,12 +279,8 @@ public class MainView extends BaseView {
 
         grid.addComponentColumn(task -> {
             Span badge = new Span(task.getPriority().getLabel());
-            badge.getStyle()
-                    .set("padding", "2px 8px")
-                    .set("border-radius", "10px")
-                    .set("font-size", "var(--lumo-font-size-xs)")
-                    .set("color", "white")
-                    .set("background", task.getPriority().getColor());
+            badge.addClassName("badge");
+            badge.addClassName(priorityBadgeClass(task.getPriority()));
             return badge;
         }).setHeader("Приоритет").setSortable(true)
                 .setComparator(t -> t.getPriority().ordinal()).setAutoWidth(true).setFlexGrow(0);
@@ -316,9 +311,15 @@ public class MainView extends BaseView {
 
         grid.addComponentColumn(task -> {
             long count = service.commentCount(task);
-            Button btn = new Button(count > 0 ? "💬 " + count : "💬");
+            Button btn = new Button(new Icon(VaadinIcon.COMMENT_O));
+            if (count > 0) {
+                btn.setText(String.valueOf(count));
+            }
             btn.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_SMALL);
+            btn.addClassName("app-ghost");
             btn.getElement().setAttribute("title", "Комментарии");
+            btn.getElement().setAttribute("aria-label", count > 0
+                    ? "Комментарии (" + count + ")" : "Комментарии");
             btn.addClickListener(e -> openComments(task, user));
             return btn;
         }).setHeader("").setAutoWidth(true).setFlexGrow(0);
@@ -329,6 +330,7 @@ public class MainView extends BaseView {
             }
             Button edit = new Button("Изменить");
             edit.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_SMALL);
+            edit.addClassName("app-ghost");
             edit.addClickListener(e -> openTaskDialog(task, user));
             return edit;
         }).setHeader("").setAutoWidth(true).setFlexGrow(0);
@@ -340,6 +342,7 @@ public class MainView extends BaseView {
             Button delete = new Button("Удалить");
             delete.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_ERROR,
                     ButtonVariant.LUMO_SMALL);
+            delete.addClassName("app-ghost");
             delete.addClickListener(e -> {
                 service.delete(task, user);
                 refresh(currentUsers.get());
@@ -355,7 +358,7 @@ public class MainView extends BaseView {
             return;
         }
         Dialog dialog = new Dialog();
-        dialog.setWidth("620px");
+        dialog.setWidth("min(640px, 95vw)");
         dialog.setHeaderTitle("Комментарии: " + task.getTitle());
 
         VerticalLayout list = new VerticalLayout();
@@ -374,7 +377,7 @@ public class MainView extends BaseView {
         input.setMinHeight("70px");
 
         Span error = new Span();
-        error.getStyle().set("color", "var(--lumo-error-text-color)");
+        error.addClassName("form-error");
         error.setVisible(false);
 
         Button send = new Button("Отправить");
@@ -446,7 +449,7 @@ public class MainView extends BaseView {
             return;
         }
         Dialog dialog = new Dialog();
-        dialog.setWidth("min(700px, 95vw)");
+        dialog.setWidth("min(760px, 95vw)");
         dialog.setHeaderTitle(creating ? "Новая задача"
                 : "Задача № " + (task.getNumber() == null ? task.getId() : task.getNumber())
                 + ": " + task.getTitle());
@@ -523,14 +526,24 @@ public class MainView extends BaseView {
         final OrgFilterFields multi = creating
                 ? new OrgFilterFields(divisionRepo, streamRepo, clusterRepo, teamRepo, teamRoleRepo)
                 : null;
+        if (creating && multi != null) {
+            multi.setEnabled(assignee.getValue() == null);
+            assignee.addValueChangeListener(ev -> {
+                if (ev.isFromClient()) {
+                    multi.setEnabled(assignee.getValue() == null);
+                }
+            });
+        }
 
         Span error = new Span();
-        error.getStyle().set("color", "#c62828");
+        error.addClassName("form-error");
         error.setVisible(false);
 
         Button save = new Button("Сохранить");
         save.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+        save.addClassName("app-primary");
         Button cancel = new Button("Отмена", e -> dialog.close());
+        cancel.addClassName("app-ghost");
 
         save.addClickListener(e -> {
             String newTitle = title.getValue() == null ? "" : title.getValue().trim();
@@ -595,34 +608,50 @@ public class MainView extends BaseView {
         });
 
         FormLayout form = new FormLayout();
-        form.add(title, description, priority);
+        form.addClassName("app-form");
+        form.add(title, description, priority, due);
+        form.setColspan(title, 2);
+        form.setColspan(description, 2);
         if (status != null) {
-            form.add(status);
+            form.add(status, assignee);
+            form.add(parent);
+            form.setColspan(parent, 2);
+        } else {
+            form.add(assignee, parent);
         }
-        form.add(due, assignee, parent);
-        form.setResponsiveSteps(new FormLayout.ResponsiveStep("0", 1));
+        form.setResponsiveSteps(new FormLayout.ResponsiveStep("0", 1),
+                new FormLayout.ResponsiveStep("560px", 2));
+        form.getStyle().set("width", "100%");
+
+        Component multiBlock = null;
         if (creating && multi != null) {
             VerticalLayout multiBox = new VerticalLayout();
+            multiBox.addClassName("multi-box");
             multiBox.setPadding(false);
             multiBox.setSpacing(false);
             Span multiTitle = new Span("Множественное назначение");
-            multiTitle.getStyle().set("font-weight", "600").set("margin-top", "8px");
+            multiTitle.addClassName("section-title");
             Span multiHint = new Span("Если исполнитель не выбран, задача создастся всем пользователям, "
                     + "подходящим под выбранные условия. Незаполненные поля игнорируются.");
-            multiHint.getStyle()
-                    .set("font-size", "12px")
-                    .set("color", "var(--lumo-secondary-text-color)")
-                    .set("white-space", "normal");
+            multiHint.addClassName("section-hint");
             FormLayout filterForm = new FormLayout();
+            filterForm.setWidthFull();
             filterForm.setResponsiveSteps(new FormLayout.ResponsiveStep("0", 1),
                     new FormLayout.ResponsiveStep("520px", 2));
             for (Component field : multi.getFields()) {
                 filterForm.add(field);
             }
             multiBox.add(multiTitle, multiHint, filterForm);
-            dialog.add(form, multiBox, error, new HorizontalLayout(save, cancel));
+            multiBlock = multiBox;
+        }
+        HorizontalLayout buttons = new HorizontalLayout(cancel, save);
+        buttons.addClassName("dialog-actions");
+        buttons.setWidthFull();
+        buttons.setJustifyContentMode(FlexComponent.JustifyContentMode.END);
+        if (multiBlock != null) {
+            dialog.add(form, multiBlock, error, buttons);
         } else {
-            dialog.add(form, error, new HorizontalLayout(save, cancel));
+            dialog.add(form, error, buttons);
         }
         dialog.open();
     }
@@ -682,8 +711,13 @@ public class MainView extends BaseView {
         long active = visible.stream().filter(t -> !t.isDone()).count();
         long done = visible.stream().filter(Task::isDone).count();
         long overdue = visible.stream().filter(Task::isOverdue).count();
-        stats.setText(String.format("Всего: %d · активных: %d · выполнено: %d · просрочено: %d",
-                visible.size(), active, done, overdue));
+        long inProgress = visible.stream().filter(t -> t.getStatus() == TaskStatus.IN_PROGRESS).count();
+        statsRow.removeAll();
+        statsRow.add(statChip("Всего", visible.size(), ""),
+                statChip("Активные", active, "stat-active"),
+                statChip("В работе", inProgress, "stat-progress"),
+                statChip("Выполнено", done, "stat-done"),
+                statChip("Просрочено", overdue, "stat-overdue"));
     }
 
     /** Keeps assignee/parent filter options in sync with the tasks this user can see. */
@@ -821,6 +855,48 @@ public class MainView extends BaseView {
                     st[1]++;
                 }
             }
+        }
+    }
+
+    private static Div statChip(String label, long value, String variant) {
+        Div chip = new Div();
+        chip.addClassName("stat-chip");
+        if (variant != null && !variant.isEmpty()) {
+            chip.addClassName(variant);
+        }
+        Span val = new Span(String.valueOf(value));
+        val.addClassName("stat-value");
+        Span lab = new Span(label);
+        lab.addClassName("stat-label");
+        chip.add(val, lab);
+        return chip;
+    }
+
+    private static String statusBadgeClass(TaskStatus status) {
+        if (status == null) {
+            return "badge-assigned";
+        }
+        switch (status) {
+            case DONE:
+                return "badge-done";
+            case IN_PROGRESS:
+                return "badge-in-progress";
+            default:
+                return "badge-assigned";
+        }
+    }
+
+    private static String priorityBadgeClass(Priority priority) {
+        if (priority == null) {
+            return "badge-priority-medium";
+        }
+        switch (priority) {
+            case HIGH:
+                return "badge-priority-high";
+            case LOW:
+                return "badge-priority-low";
+            default:
+                return "badge-priority-medium";
         }
     }
 }

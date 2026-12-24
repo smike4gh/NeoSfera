@@ -10,9 +10,7 @@ import com.example.taskmanager.service.CurrentUserService;
 import com.example.taskmanager.service.NotificationHub;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
-import com.vaadin.flow.component.grid.Grid;
-import com.vaadin.flow.component.html.H2;
-import com.vaadin.flow.component.html.H3;
+import com.vaadin.flow.component.formlayout.FormLayout;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
@@ -50,22 +48,26 @@ public class ProfileView extends BaseView {
                        CurrentUserService currentUsers, BuildInfo buildInfo,
                        UserOrgLinkRepository userOrgLinks, NotificationHub notificationHub) {
         super(currentUsers, buildInfo, notificationHub);
+        getStyle().set("max-width", "1140px");
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.currentUsers = currentUsers;
         this.userOrgLinks = userOrgLinks;
 
         add(buildTopBar(ProfileView.class));
+        add(buildPageHeading("Профиль", "Личные данные, доступы и безопасность аккаунта"));
 
         AppUser user = currentUsers.get();
-        H2 heading = new H2("Профиль");
-        heading.getStyle().set("margin", "0");
-        add(heading);
-
         if (user == null) {
             return;
         }
 
+        VerticalLayout cards = new VerticalLayout();
+        cards.addClassName("app-profile-cards");
+        cards.setPadding(false);
+        cards.setSpacing(false);
+
+        // ----- Личные данные -----
         username.setValue(user.getUsername());
         username.setReadOnly(true);
         appRole.setValue(user.getAppRoleName());
@@ -76,79 +78,87 @@ public class ProfileView extends BaseView {
         email.setValue(user.getEmail() == null ? "" : user.getEmail());
         fullName.setReadOnly(!canEditProfile);
         email.setReadOnly(!canEditProfile);
-        fullName.setWidth("360px");
-        email.setWidth("360px");
-        username.setWidth("360px");
-        appRole.setWidth("360px");
+        fullName.setWidthFull();
+        email.setWidthFull();
+        username.setWidthFull();
+        appRole.setWidthFull();
+
+        FormLayout profileForm = new FormLayout(fullName, email, username, appRole);
+        profileForm.setWidthFull();
+        profileForm.setResponsiveSteps(new FormLayout.ResponsiveStep("0", 1),
+                new FormLayout.ResponsiveStep("560px", 2));
 
         Button saveProfile = new Button("Сохранить профиль");
         saveProfile.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+        saveProfile.addClassName("app-primary");
         saveProfile.addClickListener(e -> saveProfile());
-        profileMessage.getStyle().set("color", "#2e7d32");
+        profileMessage.addClassName("form-success");
         profileMessage.setVisible(false);
 
-        VerticalLayout profileBox = new VerticalLayout(fullName, email, username, appRole);
+        HorizontalLayout profileFooter = new HorizontalLayout();
+        profileFooter.addClassName("app-form-actions");
+        profileFooter.setWidthFull();
         if (canEditProfile) {
-            profileBox.add(new HorizontalLayout(saveProfile, profileMessage));
+            profileFooter.add(saveProfile, profileMessage);
         } else {
             Span profileHint = new Span("Изменение ФИО и почты доступно только администратору");
-            profileHint.getStyle().set("color", "var(--lumo-secondary-text-color)");
-            profileBox.add(profileHint);
+            profileHint.addClassName("app-card-hint");
+            profileFooter.add(profileHint);
         }
-        profileBox.setPadding(false);
-        profileBox.setSpacing(true);
-        add(profileBox);
 
-        H3 linksHeading = new H3("Связки оргструктуры");
-        linksHeading.getStyle().set("margin-bottom", "0");
-        add(linksHeading);
+        VerticalLayout profileCard = new VerticalLayout();
+        profileCard.addClassName("app-card");
+        profileCard.setPadding(false);
+        profileCard.setSpacing(false);
+        Span profileTitle = new Span("Личные данные");
+        profileTitle.addClassName("app-card-title");
+        profileCard.add(profileTitle, profileForm, profileFooter);
 
+        // ----- Связки оргструктуры -----
         List<UserOrgLink> links = userOrgLinks.findByUserIdOrderByIdAsc(user.getId());
-        String[] columns = {"Управление", "Стрим", "Кластер", "Команда", "Роль в команде"};
-        if (links.isEmpty()) {
-            Span none = new Span("Связки не указаны");
-            none.getStyle().set("color", "var(--lumo-secondary-text-color)");
-            add(none);
-        } else {
-            Grid<UserOrgLink> linksGrid = new Grid<>(UserOrgLink.class, false);
-            linksGrid.setAllRowsVisible(true);
-            linksGrid.addColumn(l -> nameOf(l.getDivision())).setHeader(columns[0]).setAutoWidth(true);
-            linksGrid.addColumn(l -> nameOf(l.getStream())).setHeader(columns[1]).setAutoWidth(true);
-            linksGrid.addColumn(l -> nameOf(l.getCluster())).setHeader(columns[2]).setAutoWidth(true);
-            linksGrid.addColumn(l -> nameOf(l.getTeam())).setHeader(columns[3]).setAutoWidth(true);
-            linksGrid.addColumn(l -> nameOf(l.getTeamRole())).setHeader(columns[4]).setAutoWidth(true);
-            linksGrid.setItems(links);
-            linksGrid.setWidthFull();
-            add(linksGrid);
-        }
+        VerticalLayout linksCard = new VerticalLayout();
+        linksCard.addClassName("app-card");
+        linksCard.setPadding(false);
+        linksCard.setSpacing(false);
+        Span linksTitle = new Span("Связки оргструктуры");
+        linksTitle.addClassName("app-card-title");
         Span linksHint = new Span("Изменение связок оргструктуры — в разделе «Пользователи»");
-        linksHint.getStyle().set("color", "var(--lumo-secondary-text-color)").set("font-size", "12px");
-        add(linksHint);
+        linksHint.addClassName("app-card-hint");
+        linksCard.add(linksTitle, OrgLinkCell.create(links), linksHint);
 
-        H3 passwordHeading = new H3("Смена пароля");
-        passwordHeading.getStyle().set("margin-bottom", "0");
-        add(passwordHeading);
-
-        currentPassword.setWidth("360px");
-        newPassword.setWidth("360px");
+        // ----- Смена пароля -----
+        currentPassword.setWidthFull();
+        newPassword.setWidthFull();
         newPassword.setHelperText("Минимум 6 символов");
-        repeatPassword.setWidth("360px");
+        repeatPassword.setWidthFull();
+
+        FormLayout passwordForm = new FormLayout(currentPassword, newPassword, repeatPassword);
+        passwordForm.setWidthFull();
+        passwordForm.setResponsiveSteps(new FormLayout.ResponsiveStep("0", 1),
+                new FormLayout.ResponsiveStep("560px", 2));
+        passwordForm.setColspan(currentPassword, 2);
 
         Button changePassword = new Button("Изменить пароль");
         changePassword.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+        changePassword.addClassName("app-primary");
         changePassword.addClickListener(e -> changePassword());
-        passwordMessage.getStyle().set("color", "#c62828");
+        passwordMessage.addClassName("form-error");
         passwordMessage.setVisible(false);
 
-        VerticalLayout passwordBox = new VerticalLayout(currentPassword, newPassword, repeatPassword,
-                new HorizontalLayout(changePassword, passwordMessage));
-        passwordBox.setPadding(false);
-        passwordBox.setSpacing(true);
-        add(passwordBox);
-    }
+        HorizontalLayout passwordFooter = new HorizontalLayout(changePassword, passwordMessage);
+        passwordFooter.addClassName("app-form-actions");
+        passwordFooter.setWidthFull();
 
-    private static String nameOf(Object entity) {
-        return entity == null ? "—" : entity.toString();
+        VerticalLayout passwordCard = new VerticalLayout();
+        passwordCard.addClassName("app-card");
+        passwordCard.setPadding(false);
+        passwordCard.setSpacing(false);
+        Span passwordTitle = new Span("Смена пароля");
+        passwordTitle.addClassName("app-card-title");
+        passwordCard.add(passwordTitle, passwordForm, passwordFooter);
+
+        cards.add(profileCard, linksCard, passwordCard);
+        add(cards);
     }
 
     private void saveProfile() {
@@ -208,14 +218,18 @@ public class ProfileView extends BaseView {
 
     private void showProfileMessage(String text, boolean error) {
         profileMessage.setText(text);
-        profileMessage.getStyle().set("color", error ? "#c62828" : "#2e7d32");
+        profileMessage.removeClassName("form-success");
+        profileMessage.removeClassName("form-error");
+        profileMessage.addClassName(error ? "form-error" : "form-success");
         profileMessage.setVisible(true);
     }
 
     private void showPasswordMessage(String text) {
         passwordMessage.setText(text);
-        passwordMessage.getStyle().set("color",
-                text.startsWith("Пароль изменён") ? "#2e7d32" : "#c62828");
+        passwordMessage.removeClassName("form-success");
+        passwordMessage.removeClassName("form-error");
+        passwordMessage.addClassName(
+                text.startsWith("Пароль изменён") ? "form-success" : "form-error");
         passwordMessage.setVisible(true);
     }
 }

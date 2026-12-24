@@ -9,6 +9,7 @@ import com.vaadin.flow.theme.aura.Aura;
 /** Application shell: Aura theme, dark colour scheme by default, server push for notifications. */
 @Push
 @StyleSheet(Aura.STYLESHEET)
+@StyleSheet("public/styles/app.css")
 @ColorScheme(ColorScheme.Value.DARK)
 public class AppShell implements AppShellConfigurator {
 }

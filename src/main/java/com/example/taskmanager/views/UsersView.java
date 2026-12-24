@@ -23,9 +23,11 @@ import com.vaadin.flow.component.combobox.ComboBox;
 import com.vaadin.flow.component.dialog.Dialog;
 import com.vaadin.flow.component.formlayout.FormLayout;
 import com.vaadin.flow.component.grid.Grid;
-import com.vaadin.flow.component.html.H2;
+import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.H3;
 import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.icon.Icon;
+import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.orderedlayout.FlexComponent;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
@@ -82,37 +84,49 @@ public class UsersView extends BaseView {
 
         add(buildTopBar(UsersView.class));
 
-        H2 heading = new H2("Пользователи");
-        heading.getStyle().set("margin", "0");
-        Button add = new Button("Добавить пользователя");
+        AppUser actor = currentUsers.get();
+        String subtitle = actor != null && actor.getRole() == Role.MANAGER
+                ? "Сотрудники в рамках ваших связок оргструктуры"
+                : "Сотрудники, роли и доступы";
+        Button add = new Button("Добавить пользователя", new Icon(VaadinIcon.PLUS));
         add.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+        add.addClassName("app-primary");
         add.addClickListener(e -> openEditor(null));
-
-        HorizontalLayout header = new HorizontalLayout(heading, add);
-        header.setWidthFull();
-        header.setAlignItems(FlexComponent.Alignment.BASELINE);
-        header.setJustifyContentMode(FlexComponent.JustifyContentMode.BETWEEN);
-        add(header);
+        add(buildPageHeading("Пользователи", subtitle, add));
 
         buildGrid();
-        add(grid);
+        Div tableCard = new Div(grid);
+        tableCard.addClassName("app-table-card");
+        tableCard.setWidthFull();
+        add(tableCard);
         refresh();
     }
 
     private void buildGrid() {
-        grid.setSizeFull();
+        grid.setWidthFull();
+        grid.setHeight("auto");
+        grid.setAllRowsVisible(true);
 
         grid.addComponentColumn(u -> {
-            VerticalLayout box = new VerticalLayout();
-            box.setPadding(false);
-            box.setSpacing(false);
+            Div avatar = new Div();
+            avatar.addClassName("user-avatar");
+            avatar.setText(initials(u));
+            VerticalLayout meta = new VerticalLayout();
+            meta.addClassName("user-meta");
+            meta.setPadding(false);
+            meta.setSpacing(false);
             Span name = new Span(u.getFullName() == null || u.getFullName().isBlank()
                     ? u.getUsername() : u.getFullName());
-            name.getStyle().set("font-weight", "600");
+            name.addClassName("user-name");
             Span mail = new Span(u.getEmail() == null ? "" : u.getEmail());
-            mail.getStyle().set("font-size", "12px").set("color", "var(--lumo-secondary-text-color)");
-            box.add(name, mail);
-            return box;
+            mail.addClassName("user-mail");
+            meta.add(name, mail);
+            HorizontalLayout cell = new HorizontalLayout(avatar, meta);
+            cell.addClassName("user-cell");
+            cell.setAlignItems(FlexComponent.Alignment.CENTER);
+            cell.setPadding(false);
+            cell.setSpacing(false);
+            return cell;
         }).setHeader("Пользователь").setFlexGrow(2).setSortable(true)
                 .setComparator(u -> u.getFullName() == null ? "" : u.getFullName());
 
@@ -121,25 +135,8 @@ public class UsersView extends BaseView {
         grid.addColumn(AppUser::getAppRoleName).setHeader("Роль в приложении")
                 .setAutoWidth(true).setFlexGrow(0).setSortable(true);
 
-        grid.addComponentColumn(u -> {
-            VerticalLayout box = new VerticalLayout();
-            box.setPadding(false);
-            box.setSpacing(false);
-            box.setWidthFull();
-            List<UserOrgLink> links = u.getOrgLinks();
-            if (links.isEmpty()) {
-                box.add(line("—"));
-            } else {
-                for (UserOrgLink link : links) {
-                    box.add(line("Управление: " + nameOf(link.getDivision())
-                            + " · Стрим: " + nameOf(link.getStream())));
-                    box.add(line("Кластер: " + nameOf(link.getCluster())
-                            + " · Команда: " + nameOf(link.getTeam())));
-                    box.add(line("Роль в команде: " + nameOf(link.getTeamRole())));
-                }
-            }
-            return box;
-        }).setHeader("Оргструктура (связки)").setFlexGrow(3);
+        grid.addComponentColumn(u -> OrgLinkCell.create(u.getOrgLinks()))
+                .setHeader("Оргструктура (связки)").setFlexGrow(3);
 
         grid.addComponentColumn(u -> {
             if (!userScope.canManageUser(currentUsers.get(), u)) {
@@ -147,15 +144,25 @@ public class UsersView extends BaseView {
             }
             Button edit = new Button("Изменить");
             edit.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_SMALL);
+            edit.addClassName("app-ghost");
             edit.addClickListener(e -> openEditor(u));
             return edit;
         }).setHeader("").setAutoWidth(true).setFlexGrow(0);
     }
 
-    private static Span line(String text) {
-        Span s = new Span(text);
-        s.getStyle().set("font-size", "12.5px").set("white-space", "normal").set("line-height", "1.35");
-        return s;
+    private static String initials(AppUser u) {
+        String source = u.getFullName() == null ? "" : u.getFullName().trim();
+        if (source.isEmpty()) {
+            source = u.getUsername() == null ? "" : u.getUsername().trim();
+        }
+        String[] parts = source.split("\\s+");
+        StringBuilder sb = new StringBuilder();
+        for (String part : parts) {
+            if (!part.isEmpty() && sb.length() < 2) {
+                sb.append(Character.toUpperCase(part.charAt(0)));
+            }
+        }
+        return sb.length() == 0 ? "?" : sb.toString();
     }
 
     private static String nameOf(Object entity) {

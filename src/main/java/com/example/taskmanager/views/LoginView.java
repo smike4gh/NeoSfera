@@ -1,6 +1,10 @@
 package com.example.taskmanager.views;
 
+import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.H1;
+import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.icon.Icon;
+import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.login.LoginForm;
 import com.vaadin.flow.component.login.LoginI18n;
 import com.vaadin.flow.component.orderedlayout.FlexComponent;
@@ -19,13 +23,23 @@ public class LoginView extends VerticalLayout implements BeforeEnterObserver {
     private final LoginForm login = new LoginForm();
 
     public LoginView() {
+        addClassName("login-page");
         setSizeFull();
         setJustifyContentMode(FlexComponent.JustifyContentMode.CENTER);
         setAlignItems(FlexComponent.Alignment.CENTER);
-        getStyle().set("background", "var(--lumo-contrast-5pct)");
+        getStyle().set("gap", "0");
 
+        Div logo = new Div(new Icon(VaadinIcon.TASKS));
+        logo.addClassName("login-logo");
         H1 title = new H1("Менеджер задач NeoSfera");
-        title.getStyle().set("margin-bottom", "var(--lumo-space-m)");
+        title.addClassName("login-title");
+        Span subtitle = new Span("Корпоративная система управления задачами");
+        subtitle.addClassName("login-subtitle");
+        VerticalLayout brand = new VerticalLayout(logo, title, subtitle);
+        brand.addClassName("login-brand");
+        brand.setPadding(false);
+        brand.setSpacing(false);
+        brand.setAlignItems(FlexComponent.Alignment.CENTER);
 
         LoginI18n i18n = LoginI18n.createDefault();
         LoginI18n.Header header = new LoginI18n.Header();
@@ -44,12 +58,9 @@ public class LoginView extends VerticalLayout implements BeforeEnterObserver {
 
         login.setAction("login");
         login.setForgotPasswordButtonVisible(false);
-        login.getStyle().set("background", "var(--lumo-base-color)")
-                .set("border-radius", "12px")
-                .set("padding", "var(--lumo-space-m)")
-                .set("box-shadow", "var(--lumo-box-shadow-m)");
+        login.addClassName("login-form-card");
 
-        add(title, login);
+        add(brand, login);
     }
 
     @Override
