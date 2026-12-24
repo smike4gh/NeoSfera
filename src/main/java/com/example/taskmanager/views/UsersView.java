@@ -143,8 +143,8 @@ public class UsersView extends BaseView {
                 return new Span("—");
             }
             Button edit = new Button("Изменить");
-            edit.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_SMALL);
-            edit.addClassName("app-ghost");
+            edit.addThemeVariants(ButtonVariant.LUMO_SMALL);
+            edit.addClassName("app-action-btn");
             edit.addClickListener(e -> openEditor(u));
             return edit;
         }).setHeader("").setAutoWidth(true).setFlexGrow(0);
@@ -263,10 +263,13 @@ public class UsersView extends BaseView {
 
         linksGrid.addComponentColumn(link -> {
             Button editLink = new Button("Изменить");
-            editLink.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_SMALL);
+            editLink.addThemeVariants(ButtonVariant.LUMO_SMALL);
+            editLink.addClassName("app-action-btn");
             editLink.addClickListener(ev -> openLinkEditor(link, links, refreshLinks));
             Button removeLink = new Button("Удалить");
-            removeLink.addThemeVariants(ButtonVariant.LUMO_ERROR, ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_SMALL);
+            removeLink.addThemeVariants(ButtonVariant.LUMO_SMALL);
+            removeLink.addClassName("app-action-btn");
+            removeLink.addClassName("app-action-danger");
             removeLink.addClickListener(ev -> {
                 if (link.getId() != null) {
                     removedLinkIds.add(link.getId());

@@ -195,6 +195,12 @@ body {
   background: var(--app-surface-3) !important;
 }
 
+.app-icon-btn.notifications-on {
+  color: var(--app-accent) !important;
+  border-color: color-mix(in srgb, var(--app-accent) 50%, var(--app-border)) !important;
+  background: var(--app-accent-soft) !important;
+}
+
 /* ---------- Page heading / cards ---------- */
 
 .app-page-header {
@@ -349,6 +355,54 @@ vaadin-button.app-primary {
 vaadin-button.app-ghost {
   border-radius: 9px;
   font-weight: 500;
+}
+
+vaadin-button.app-action-btn {
+  background: var(--app-surface-2) !important;
+  border: 1px solid var(--app-border-strong) !important;
+  border-radius: 9px !important;
+  color: var(--app-text) !important;
+  box-shadow: none !important;
+  font-weight: 550;
+  min-height: 30px;
+  padding: 3px 10px !important;
+}
+
+vaadin-button.app-action-btn:hover {
+  background: var(--app-accent-soft) !important;
+  border-color: var(--app-accent) !important;
+  color: var(--app-accent) !important;
+}
+
+vaadin-button.app-action-btn.app-action-danger {
+  color: var(--app-danger) !important;
+  border-color: color-mix(in srgb, var(--app-danger) 45%, var(--app-border)) !important;
+  background: color-mix(in srgb, var(--app-danger) 8%, var(--app-surface)) !important;
+}
+
+vaadin-button.app-action-btn.app-action-danger:hover {
+  background: color-mix(in srgb, var(--app-danger) 16%, var(--app-surface)) !important;
+  border-color: var(--app-danger) !important;
+  color: var(--app-danger) !important;
+}
+
+.assignee-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  line-height: 1.3;
+}
+
+.assignee-name {
+  font-weight: 600;
+  color: var(--app-text);
+}
+
+.assignee-role {
+  font-size: 11.5px;
+  color: var(--app-muted);
+  white-space: normal;
+  max-width: 240px;
 }
 
 /* ---------- Badges ---------- */

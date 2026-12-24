@@ -6,6 +6,7 @@ import com.example.taskmanager.model.Priority;
 import com.example.taskmanager.model.Task;
 import com.example.taskmanager.model.TaskComment;
 import com.example.taskmanager.model.TaskStatus;
+import com.example.taskmanager.model.UserOrgLink;
 import com.example.taskmanager.repository.ClusterRepository;
 import com.example.taskmanager.repository.DivisionRepository;
 import com.example.taskmanager.repository.StreamRepository;
@@ -46,6 +47,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -304,8 +306,22 @@ public class MainView extends BaseView {
                 .setComparator(t -> t.getDueDate() == null ? LocalDate.MAX : t.getDueDate())
                 .setAutoWidth(true).setFlexGrow(0);
 
-        grid.addColumn(t -> t.getAssignee() == null ? "—" : t.getAssignee().displayName())
-                .setHeader("Исполнитель").setSortable(true)
+        grid.addComponentColumn(task -> {
+            AppUser assignee = task.getAssignee();
+            if (assignee == null) {
+                return new Span("—");
+            }
+            Div box = new Div();
+            box.addClassName("assignee-cell");
+            Span name = new Span(assignee.displayName());
+            name.addClassName("assignee-name");
+            Span teamRole = new Span("Роль в команде: " + assigneeTeamRoles(assignee));
+            teamRole.addClassName("assignee-role");
+            Span appRole = new Span("Роль в приложении: " + assigneeAppRole(assignee));
+            appRole.addClassName("assignee-role");
+            box.add(name, teamRole, appRole);
+            return box;
+        }).setHeader("Исполнитель").setSortable(true)
                 .setComparator(t -> t.getAssignee() == null ? "" : t.getAssignee().displayName())
                 .setAutoWidth(true).setFlexGrow(0);
 
@@ -329,8 +345,8 @@ public class MainView extends BaseView {
                 return new Span("");
             }
             Button edit = new Button("Изменить");
-            edit.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_SMALL);
-            edit.addClassName("app-ghost");
+            edit.addThemeVariants(ButtonVariant.LUMO_SMALL);
+            edit.addClassName("app-action-btn");
             edit.addClickListener(e -> openTaskDialog(task, user));
             return edit;
         }).setHeader("").setAutoWidth(true).setFlexGrow(0);
@@ -340,9 +356,9 @@ public class MainView extends BaseView {
                 return new Span("");
             }
             Button delete = new Button("Удалить");
-            delete.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_ERROR,
-                    ButtonVariant.LUMO_SMALL);
-            delete.addClassName("app-ghost");
+            delete.addThemeVariants(ButtonVariant.LUMO_SMALL);
+            delete.addClassName("app-action-btn");
+            delete.addClassName("app-action-danger");
             delete.addClickListener(e -> {
                 service.delete(task, user);
                 refresh(currentUsers.get());
@@ -898,5 +914,27 @@ public class MainView extends BaseView {
             default:
                 return "badge-priority-medium";
         }
+    }
+
+    private static String assigneeTeamRoles(AppUser u) {
+        if (u == null) {
+            return "—";
+        }
+        LinkedHashSet<String> roles = new LinkedHashSet<>();
+        for (UserOrgLink link : u.getOrgLinks()) {
+            if (link.getTeamRole() != null && link.getTeamRole().getName() != null
+                    && !link.getTeamRole().getName().isBlank()) {
+                roles.add(link.getTeamRole().getName());
+            }
+        }
+        return roles.isEmpty() ? "—" : String.join(", ", roles);
+    }
+
+    private static String assigneeAppRole(AppUser u) {
+        if (u == null) {
+            return "—";
+        }
+        String name = u.getAppRoleName();
+        return name == null || name.isBlank() ? "—" : name;
     }
 }
