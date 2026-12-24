@@ -210,6 +210,7 @@ public class TaskService {
         return repository.findById(changes.getId())
                 .filter(t -> canEdit(t, user))
                 .map(t -> {
+                    Long oldParentId = t.getParent() == null ? null : t.getParent().getId();
                     t.setTitle(changes.getTitle());
                     t.setDescription(changes.getDescription());
                     t.setPriority(changes.getPriority());
@@ -218,6 +219,13 @@ public class TaskService {
                     t.setAssignee(changes.getAssignee());
                     t.setParent(changes.getParent());
                     repository.save(t);
+                    Long newParentId = t.getParent() == null ? null : t.getParent().getId();
+                    if (t.isDone()) {
+                        completeParentChain(newParentId);
+                    }
+                    if (oldParentId != null && !oldParentId.equals(newParentId)) {
+                        completeParentChain(oldParentId);
+                    }
                     return true;
                 }).orElse(false);
     }
@@ -227,6 +235,7 @@ public class TaskService {
             return;
         }
         Long id = task.getId();
+        Long parentId = task.getParent() == null ? null : task.getParent().getId();
         List<TaskComment> existing = comments.findByTaskIdOrderByCreatedAtAscIdAsc(id);
         if (!existing.isEmpty()) {
             comments.deleteAll(existing);
@@ -238,6 +247,42 @@ public class TaskService {
             }
         }
         repository.deleteById(id);
+        if (parentId != null) {
+            completeParentChain(parentId);
+        }
+    }
+
+    /**
+     * Auto-completion: if all direct children of the parent are DONE, the parent becomes DONE
+     * too, and the check continues upward through the ancestor chain.
+     */
+    private void completeParentChain(Long parentId) {
+        Long currentId = parentId;
+        while (currentId != null) {
+            Task parent = repository.findById(currentId).orElse(null);
+            if (parent == null) {
+                return;
+            }
+            List<Task> children = repository.findByParentId(currentId);
+            if (children.isEmpty()) {
+                return;
+            }
+            boolean allDone = true;
+            for (Task child : children) {
+                if (!child.isDone()) {
+                    allDone = false;
+                    break;
+                }
+            }
+            if (!allDone) {
+                return;
+            }
+            if (!parent.isDone()) {
+                parent.setStatus(TaskStatus.DONE);
+                repository.save(parent);
+            }
+            currentId = parent.getParent() == null ? null : parent.getParent().getId();
+        }
     }
 
     // ---- Comments ----
@@ -294,6 +339,9 @@ public class TaskService {
         return repository.findById(task.getId()).map(t -> {
             t.setStatus(status);
             repository.save(t);
+            if (status == TaskStatus.DONE) {
+                completeParentChain(t.getParent() == null ? null : t.getParent().getId());
+            }
             return true;
         }).orElse(false);
     }
