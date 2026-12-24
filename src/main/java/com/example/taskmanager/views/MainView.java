@@ -424,7 +424,6 @@ public class MainView extends BaseView {
         if (creating ? !service.canCreate(user) : !service.canEdit(task, user)) {
             return;
         }
-        TextField numberField = creating ? buildNumberField() : null;
         Dialog dialog = new Dialog();
         dialog.setWidth("620px");
         dialog.setHeaderTitle(creating ? "Новая задача"
@@ -445,9 +444,8 @@ public class MainView extends BaseView {
         priority.setValue(creating ? Priority.MEDIUM : (task.getPriority() == null ? Priority.MEDIUM : task.getPriority()));
         priority.setWidthFull();
 
-        ComboBox<TaskStatus> status = new ComboBox<>("Статус", TaskStatus.values());
-        status.setValue(creating ? TaskStatus.ASSIGNED : task.getStatus());
-        status.setWidthFull();
+        // В диалоге создания статус не выбирается: новая задача всегда «Назначено».
+        ComboBox<TaskStatus> status = creating ? null : buildStatusCombo(task.getStatus());
 
         DatePicker due = new DatePicker("Срок");
         due.setWidthFull();
@@ -528,7 +526,7 @@ public class MainView extends BaseView {
                     }
                 } else {
                     Task created = new Task(null, newTitle, desc.isEmpty() ? null : desc,
-                            priority.getValue(), due.getValue(), status.getValue());
+                            priority.getValue(), due.getValue(), TaskStatus.ASSIGNED);
                     created.setAssignee(assignee.getValue());
                     created.setParent(parent.getValue());
                     service.add(created, user);
@@ -540,7 +538,9 @@ public class MainView extends BaseView {
                 changes.setDescription(desc.isEmpty() ? null : desc);
                 changes.setPriority(priority.getValue());
                 changes.setDueDate(due.getValue());
-                changes.setStatus(status.getValue());
+                if (status != null) {
+                    changes.setStatus(status.getValue());
+                }
                 changes.setAssignee(assignee.getValue());
                 changes.setParent(parent.getValue());
                 if (!service.update(changes, user)) {
@@ -554,10 +554,11 @@ public class MainView extends BaseView {
         });
 
         FormLayout form = new FormLayout();
-        if (numberField != null) {
-            form.add(numberField);
+        form.add(title, description, priority);
+        if (status != null) {
+            form.add(status);
         }
-        form.add(title, description, priority, status, due, assignee, parent);
+        form.add(due, assignee, parent);
         if (stream != null) {
             form.add(stream);
         }
@@ -566,12 +567,11 @@ public class MainView extends BaseView {
         dialog.open();
     }
 
-    private TextField buildNumberField() {
-        TextField number = new TextField("№ задачи");
-        number.setValue("Присвоится автоматически");
-        number.setReadOnly(true);
-        number.setWidthFull();
-        return number;
+    private ComboBox<TaskStatus> buildStatusCombo(TaskStatus initial) {
+        ComboBox<TaskStatus> status = new ComboBox<>("Статус", TaskStatus.values());
+        status.setValue(initial == null ? TaskStatus.ASSIGNED : initial);
+        status.setWidthFull();
+        return status;
     }
 
     private ComboBox<String> buildStreamCombo() {
