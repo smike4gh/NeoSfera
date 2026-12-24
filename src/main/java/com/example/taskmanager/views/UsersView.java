@@ -2,12 +2,17 @@ package com.example.taskmanager.views;
 
 import com.example.taskmanager.config.BuildInfo;
 import com.example.taskmanager.model.AppUser;
-import com.example.taskmanager.model.Role;
+import com.example.taskmanager.repository.AppRoleRepository;
 import com.example.taskmanager.repository.AppUserRepository;
+import com.example.taskmanager.repository.ClusterRepository;
+import com.example.taskmanager.repository.DivisionRepository;
+import com.example.taskmanager.repository.StreamRepository;
+import com.example.taskmanager.repository.TeamRepository;
+import com.example.taskmanager.repository.TeamRoleRepository;
 import com.example.taskmanager.service.CurrentUserService;
+import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
-import com.vaadin.flow.component.combobox.ComboBox;
 import com.vaadin.flow.component.dialog.Dialog;
 import com.vaadin.flow.component.formlayout.FormLayout;
 import com.vaadin.flow.component.grid.Grid;
@@ -15,6 +20,7 @@ import com.vaadin.flow.component.html.H2;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.orderedlayout.FlexComponent;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
+import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.textfield.PasswordField;
 import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.router.PageTitle;
@@ -30,14 +36,29 @@ public class UsersView extends BaseView {
     private final AppUserRepository users;
     private final PasswordEncoder passwordEncoder;
     private final CurrentUserService currentUsers;
+    private final DivisionRepository divisions;
+    private final StreamRepository streams;
+    private final ClusterRepository clusters;
+    private final TeamRepository teams;
+    private final TeamRoleRepository teamRoles;
+    private final AppRoleRepository appRoles;
     private final Grid<AppUser> grid = new Grid<>(AppUser.class, false);
 
     public UsersView(AppUserRepository users, PasswordEncoder passwordEncoder,
-                     CurrentUserService currentUsers, BuildInfo buildInfo) {
+                     CurrentUserService currentUsers, BuildInfo buildInfo,
+                     DivisionRepository divisions, StreamRepository streams,
+                     ClusterRepository clusters, TeamRepository teams,
+                     TeamRoleRepository teamRoles, AppRoleRepository appRoles) {
         super(currentUsers, buildInfo);
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.currentUsers = currentUsers;
+        this.divisions = divisions;
+        this.streams = streams;
+        this.clusters = clusters;
+        this.teams = teams;
+        this.teamRoles = teamRoles;
+        this.appRoles = appRoles;
 
         add(buildTopBar(UsersView.class));
 
@@ -60,14 +81,38 @@ public class UsersView extends BaseView {
 
     private void buildGrid() {
         grid.setSizeFull();
-        grid.addColumn(AppUser::getFullName).setHeader("ФИО").setSortable(true).setFlexGrow(2);
-        grid.addColumn(AppUser::getEmail).setHeader("Электронная почта").setAutoWidth(true).setFlexGrow(1);
-        grid.addColumn(AppUser::getStream).setHeader("Стрим").setAutoWidth(true).setFlexGrow(1);
+
+        grid.addComponentColumn(u -> {
+            VerticalLayout box = new VerticalLayout();
+            box.setPadding(false);
+            box.setSpacing(false);
+            Span name = new Span(u.getFullName() == null || u.getFullName().isBlank()
+                    ? u.getUsername() : u.getFullName());
+            name.getStyle().set("font-weight", "600");
+            Span mail = new Span(u.getEmail() == null ? "" : u.getEmail());
+            mail.getStyle().set("font-size", "12px").set("color", "var(--lumo-secondary-text-color)");
+            box.add(name, mail);
+            return box;
+        }).setHeader("Пользователь").setFlexGrow(2).setSortable(true)
+                .setComparator(u -> u.getFullName() == null ? "" : u.getFullName());
+
         grid.addColumn(AppUser::getUsername).setHeader("Логин").setAutoWidth(true).setFlexGrow(0);
-        grid.addColumn(u -> u.getRole() == null ? "" : u.getRole().getLabel())
-                .setHeader("Роль").setSortable(true)
-                .setComparator(u -> u.getRole() == null ? "" : u.getRole().name())
-                .setAutoWidth(true).setFlexGrow(0);
+
+        grid.addColumn(AppUser::getAppRoleName).setHeader("Роль в приложении")
+                .setAutoWidth(true).setFlexGrow(0).setSortable(true);
+
+        grid.addComponentColumn(u -> {
+            VerticalLayout box = new VerticalLayout();
+            box.setPadding(false);
+            box.setSpacing(false);
+            box.setWidthFull();
+            box.add(line("Управление: " + nameOf(u.getDivision())));
+            box.add(line("Стрим: " + nameOf(u.getStream()) + " · Кластер: " + nameOf(u.getCluster())));
+            box.add(line("Команда: " + nameOf(u.getTeam())));
+            box.add(line("Роль в команде: " + nameOf(u.getTeamRole())));
+            return box;
+        }).setHeader("Оргструктура").setFlexGrow(3);
+
         grid.addComponentColumn(u -> {
             Button edit = new Button("Изменить");
             edit.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_SMALL);
@@ -76,59 +121,65 @@ public class UsersView extends BaseView {
         }).setHeader("").setAutoWidth(true).setFlexGrow(0);
     }
 
+    private static Span line(String text) {
+        Span s = new Span(text);
+        s.getStyle().set("font-size", "12.5px").set("white-space", "normal").set("line-height", "1.35");
+        return s;
+    }
+
+    private static String nameOf(Object entity) {
+        return entity == null ? "—" : entity.toString();
+    }
+
     private void refresh() {
         grid.setItems(users.findAll());
     }
 
     private void openEditor(AppUser existing) {
         Dialog dialog = new Dialog();
-        dialog.setWidth("560px");
+        dialog.setWidth("680px");
         dialog.setHeaderTitle(existing == null ? "Новый пользователь" : "Профиль: " + existing.getUsername());
 
         TextField fullName = new TextField("ФИО");
         fullName.setRequiredIndicatorVisible(true);
         TextField email = new TextField("Электронная почта");
         email.setRequiredIndicatorVisible(true);
-        TextField stream = new TextField("Стрим");
         TextField username = new TextField("Логин");
         username.setRequiredIndicatorVisible(true);
-        ComboBox<Role> role = new ComboBox<>("Роль", Role.values());
-        role.setRequiredIndicatorVisible(true);
         PasswordField password = new PasswordField(existing == null ? "Пароль" : "Новый пароль (необязательно)");
         password.setHelperText(existing == null ? "Минимум 6 символов" : "Оставьте пустым, чтобы не менять");
 
+        OrgFields org = new OrgFields(divisions, streams, clusters, teams, teamRoles, appRoles);
         boolean self = false;
         if (existing != null) {
             fullName.setValue(existing.getFullName() == null ? "" : existing.getFullName());
             email.setValue(existing.getEmail() == null ? "" : existing.getEmail());
-            stream.setValue(existing.getStream() == null ? "" : existing.getStream());
             username.setValue(existing.getUsername());
-            role.setValue(existing.getRole());
+            org.setUser(existing);
 
             AppUser me = currentUsers.get();
             self = me != null && me.getId().equals(existing.getId());
             if (self) {
                 username.setEnabled(false);
-                role.setEnabled(false);
+                org.setAppRoleEnabled(false);
                 password.setLabel("Сменить свой пароль (необязательно)");
             }
         } else {
-            role.setValue(Role.EXECUTOR);
+            org.setUser(null);
+            org.setAppRoleDefault("EXECUTOR");
         }
 
         Span error = new Span();
-        error.getStyle().set("color", "var(--lumo-error-text-color)");
+        error.getStyle().set("color", "#c62828");
         error.setVisible(false);
 
         Button save = new Button("Сохранить", e -> {});
         save.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
         Button cancel = new Button("Отмена", e -> dialog.close());
 
-        boolean editingSelf = self;
         save.addClickListener(e -> {
             String fn = fullName.getValue() == null ? "" : fullName.getValue().trim();
             String em = email.getValue() == null ? "" : email.getValue().trim();
-            String st = stream.getValue() == null ? "" : stream.getValue().trim();
             String un = username.getValue() == null ? "" : username.getValue().trim();
             String pw = password.getValue() == null ? "" : password.getValue();
 
@@ -145,8 +196,8 @@ public class UsersView extends BaseView {
                 problem = "Пароль должен содержать минимум 6 символов";
             } else if (!pw.isEmpty() && pw.length() < 6) {
                 problem = "Пароль должен содержать минимум 6 символов";
-            } else if (!editingSelf && role.getValue() == null) {
-                problem = "Выберите роль";
+            } else {
+                problem = org.validate();
             }
 
             if (problem != null) {
@@ -158,11 +209,8 @@ public class UsersView extends BaseView {
             AppUser target = existing == null ? new AppUser() : existing;
             target.setFullName(fn);
             target.setEmail(em);
-            target.setStream(st);
             target.setUsername(un);
-            if (!editingSelf) {
-                target.setRole(role.getValue());
-            }
+            org.applyTo(target);
             if (!pw.isEmpty()) {
                 target.setPassword(passwordEncoder.encode(pw));
             }
@@ -171,8 +219,14 @@ public class UsersView extends BaseView {
             refresh();
         });
 
-        FormLayout form = new FormLayout(fullName, email, stream, username, role, password, error);
-        form.setResponsiveSteps(new FormLayout.ResponsiveStep("0", 1));
+        FormLayout form = new FormLayout();
+        form.setResponsiveSteps(new FormLayout.ResponsiveStep("0", 1),
+                new FormLayout.ResponsiveStep("520px", 2));
+        form.add(fullName, email, username, password);
+        for (Component field : org.getFields()) {
+            form.add(field);
+        }
+        form.add(error);
         dialog.add(form, new HorizontalLayout(save, cancel));
         dialog.open();
     }

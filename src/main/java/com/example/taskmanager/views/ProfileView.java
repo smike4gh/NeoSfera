@@ -3,13 +3,21 @@ package com.example.taskmanager.views;
 import com.example.taskmanager.config.BuildInfo;
 import com.example.taskmanager.model.AppUser;
 import com.example.taskmanager.model.Role;
+import com.example.taskmanager.repository.AppRoleRepository;
 import com.example.taskmanager.repository.AppUserRepository;
+import com.example.taskmanager.repository.ClusterRepository;
+import com.example.taskmanager.repository.DivisionRepository;
+import com.example.taskmanager.repository.StreamRepository;
+import com.example.taskmanager.repository.TeamRepository;
+import com.example.taskmanager.repository.TeamRoleRepository;
 import com.example.taskmanager.service.CurrentUserService;
+import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.html.H2;
 import com.vaadin.flow.component.html.H3;
 import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.textfield.PasswordField;
 import com.vaadin.flow.component.textfield.TextField;
@@ -29,9 +37,8 @@ public class ProfileView extends BaseView {
 
     private final TextField fullName = new TextField("ФИО");
     private final TextField email = new TextField("Электронная почта");
-    private final TextField stream = new TextField("Стрим");
     private final TextField username = new TextField("Логин");
-    private final TextField role = new TextField("Роль");
+    private final OrgFields org;
     private final Span profileMessage = new Span();
 
     private final PasswordField currentPassword = new PasswordField("Текущий пароль");
@@ -40,11 +47,15 @@ public class ProfileView extends BaseView {
     private final Span passwordMessage = new Span();
 
     public ProfileView(AppUserRepository users, PasswordEncoder passwordEncoder,
-                       CurrentUserService currentUsers, BuildInfo buildInfo) {
+                       CurrentUserService currentUsers, BuildInfo buildInfo,
+                       DivisionRepository divisions, StreamRepository streams,
+                       ClusterRepository clusters, TeamRepository teams,
+                       TeamRoleRepository teamRoles, AppRoleRepository appRoles) {
         super(currentUsers, buildInfo);
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.currentUsers = currentUsers;
+        this.org = new OrgFields(divisions, streams, clusters, teams, teamRoles, appRoles);
 
         add(buildTopBar(ProfileView.class));
 
@@ -59,21 +70,17 @@ public class ProfileView extends BaseView {
 
         username.setValue(user.getUsername());
         username.setReadOnly(true);
-        role.setValue(user.getRole() == null ? "" : user.getRole().getLabel());
-        role.setReadOnly(true);
         // Only an administrator may edit profile fields; other roles change their password only.
         boolean canEditProfile = user.getRole() == Role.ADMIN;
         fullName.setValue(user.getFullName() == null ? "" : user.getFullName());
         email.setValue(user.getEmail() == null ? "" : user.getEmail());
-        stream.setValue(user.getStream() == null ? "" : user.getStream());
+        org.setUser(user);
+        org.setReadOnly(!canEditProfile);
         fullName.setReadOnly(!canEditProfile);
         email.setReadOnly(!canEditProfile);
-        stream.setReadOnly(!canEditProfile);
         fullName.setWidth("360px");
         email.setWidth("360px");
-        stream.setWidth("360px");
         username.setWidth("360px");
-        role.setWidth("360px");
 
         Button saveProfile = new Button("Сохранить профиль");
         saveProfile.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
@@ -81,11 +88,15 @@ public class ProfileView extends BaseView {
         profileMessage.getStyle().set("color", "#2e7d32");
         profileMessage.setVisible(false);
 
-        VerticalLayout profileBox = new VerticalLayout(fullName, email, stream, username, role);
+        VerticalLayout profileBox = new VerticalLayout(fullName, email, username);
+        for (Component field : org.getFields()) {
+            profileBox.add(field);
+        }
+        profileBox.setWidth("460px");
         if (canEditProfile) {
-            profileBox.add(new com.vaadin.flow.component.orderedlayout.HorizontalLayout(saveProfile, profileMessage));
+            profileBox.add(new HorizontalLayout(saveProfile, profileMessage));
         } else {
-            Span profileHint = new Span("Изменение ФИО, почты и стрима доступно только администратору");
+            Span profileHint = new Span("Изменение ФИО, почты и подразделений доступно только администратору");
             profileHint.getStyle().set("color", "var(--lumo-secondary-text-color)");
             profileBox.add(profileHint);
         }
@@ -109,7 +120,7 @@ public class ProfileView extends BaseView {
         passwordMessage.setVisible(false);
 
         VerticalLayout passwordBox = new VerticalLayout(currentPassword, newPassword, repeatPassword,
-                new com.vaadin.flow.component.orderedlayout.HorizontalLayout(changePassword, passwordMessage));
+                new HorizontalLayout(changePassword, passwordMessage));
         passwordBox.setPadding(false);
         passwordBox.setSpacing(true);
         add(passwordBox);
@@ -126,7 +137,6 @@ public class ProfileView extends BaseView {
         }
         String fn = fullName.getValue() == null ? "" : fullName.getValue().trim();
         String em = email.getValue() == null ? "" : email.getValue().trim();
-        String st = stream.getValue() == null ? "" : stream.getValue().trim();
 
         if (fn.isEmpty()) {
             showProfileMessage("Укажите ФИО", true);
@@ -136,9 +146,14 @@ public class ProfileView extends BaseView {
             showProfileMessage("Укажите корректный адрес электронной почты", true);
             return;
         }
+        String orgProblem = org.validate();
+        if (orgProblem != null) {
+            showProfileMessage(orgProblem, true);
+            return;
+        }
         user.setFullName(fn);
         user.setEmail(em);
-        user.setStream(st);
+        org.applyTo(user);
         users.save(user);
         showProfileMessage("Профиль сохранён", false);
     }

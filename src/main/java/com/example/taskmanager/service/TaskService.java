@@ -2,10 +2,12 @@ package com.example.taskmanager.service;
 
 import com.example.taskmanager.model.AppUser;
 import com.example.taskmanager.model.Role;
+import com.example.taskmanager.model.Stream;
 import com.example.taskmanager.model.Task;
 import com.example.taskmanager.model.TaskComment;
 import com.example.taskmanager.model.TaskStatus;
 import com.example.taskmanager.repository.AppUserRepository;
+import com.example.taskmanager.repository.StreamRepository;
 import com.example.taskmanager.repository.TaskCommentRepository;
 import com.example.taskmanager.repository.TaskRepository;
 import org.springframework.stereotype.Service;
@@ -25,12 +27,14 @@ public class TaskService {
     private final TaskRepository repository;
     private final AppUserRepository users;
     private final TaskCommentRepository comments;
+    private final StreamRepository streamRepository;
 
     public TaskService(TaskRepository repository, AppUserRepository users,
-                       TaskCommentRepository comments) {
+                       TaskCommentRepository comments, StreamRepository streamRepository) {
         this.repository = repository;
         this.users = users;
         this.comments = comments;
+        this.streamRepository = streamRepository;
     }
 
     private static boolean sameUser(AppUser a, AppUser b) {
@@ -139,15 +143,19 @@ public class TaskService {
         return result;
     }
 
-    /** Distinct non-empty streams of all users, alphabetically. */
+    /** Streams from the «Стрим» dictionary, alphabetically. */
     public List<String> streamOptions() {
-        return users.findAll().stream()
-                .map(AppUser::getStream)
-                .filter(s -> s != null && !s.isBlank())
-                .map(String::trim)
-                .distinct()
-                .sorted()
-                .collect(Collectors.toList());
+        List<String> result = new ArrayList<>();
+        for (Stream s : streamRepository.findAll()) {
+            if (s.getName() != null && !s.getName().isBlank()) {
+                String name = s.getName().trim();
+                if (!result.contains(name)) {
+                    result.add(name);
+                }
+            }
+        }
+        result.sort(String.CASE_INSENSITIVE_ORDER);
+        return result;
     }
 
     /** Managers (руководители) of the given stream, excluding {@code exclude} (the task creator). */
@@ -159,7 +167,8 @@ public class TaskService {
         List<AppUser> result = new ArrayList<>();
         for (AppUser u : users.findAll()) {
             if (u.getRole() == Role.MANAGER && u.getStream() != null
-                    && normalized.equalsIgnoreCase(u.getStream().trim())
+                    && u.getStream().getName() != null
+                    && normalized.equalsIgnoreCase(u.getStream().getName().trim())
                     && !sameUser(u, exclude)) {
                 result.add(u);
             }

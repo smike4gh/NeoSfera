@@ -33,6 +33,7 @@ import java.security.SecureRandom;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 
 @Component
 public class DataInitializer implements CommandLineRunner {
@@ -83,15 +84,16 @@ public class DataInitializer implements CommandLineRunner {
         ensureTaskNumberIdentity();
         seedDictionaries();
         applyDictionaryComments();
+        migrateUserDictionaries();
         AppUser admin = userRepository.findByUsername(adminUsername).orElse(null);
         if (admin == null) {
             String password = adminPassword == null || adminPassword.isBlank()
                     ? randomPassword()
                     : adminPassword;
-            admin = new AppUser(adminUsername, passwordEncoder.encode(password), Role.ADMIN);
+            admin = new AppUser(adminUsername, passwordEncoder.encode(password));
             admin.setFullName("Администратор Системы");
             admin.setEmail("admin@neosfera.ru");
-            admin.setStream("Управление");
+            applyOrganization(admin, "Управление", Role.ADMIN);
             admin = userRepository.save(admin);
             log.info("Создан пользователь '{}'", adminUsername);
             if (adminPassword == null || adminPassword.isBlank()) {
@@ -99,11 +101,15 @@ public class DataInitializer implements CommandLineRunner {
             }
         }
         // Backfill profile fields for the account created by an older version of the app.
-        if (admin.getFullName() == null || admin.getRole() == null) {
+        if (admin.getFullName() == null || admin.getEmail() == null || admin.getStream() == null
+                || admin.getDivision() == null || admin.getAppRole() == null) {
             if (admin.getFullName() == null) admin.setFullName("Администратор Системы");
             if (admin.getEmail() == null) admin.setEmail("admin@neosfera.ru");
-            if (admin.getStream() == null) admin.setStream("Управление");
-            if (admin.getRole() == null) admin.setRole(Role.ADMIN);
+            if (admin.getStream() == null || admin.getDivision() == null
+                    || admin.getCluster() == null || admin.getTeam() == null
+                    || admin.getTeamRole() == null || admin.getAppRole() == null) {
+                applyOrganization(admin, "Управление", Role.ADMIN);
+            }
             admin = userRepository.save(admin);
         }
 
@@ -307,15 +313,157 @@ public class DataInitializer implements CommandLineRunner {
     }
 
     private AppUser ensureUser(String username, String rawPassword, Role role,
-                               String fullName, String email, String stream) {
+                               String fullName, String email, String streamName) {
         return userRepository.findByUsername(username).orElseGet(() -> {
-            AppUser u = new AppUser(username, passwordEncoder.encode(rawPassword), role);
+            AppUser u = new AppUser(username, passwordEncoder.encode(rawPassword));
             u.setFullName(fullName);
             u.setEmail(email);
-            u.setStream(stream);
+            applyOrganization(u, streamName, role);
             log.info("Создан демо-пользователь '{}' ({})", username, role.getLabel());
             return userRepository.save(u);
         });
+    }
+
+    // ---- Справочники оргструктуры пользователей ----
+
+    private static final String[] USER_DICTIONARY_COLUMNS = {
+            "division_id", "stream_id", "cluster_id", "team_id", "team_role_id", "app_role_id"
+    };
+
+    /**
+     * Older app_users table had free-text `stream` and enum `role` columns.
+     * Adds dictionary links (Hibernate already added the nullable FK columns),
+     * backfills them from the legacy values, makes them NOT NULL and drops the legacy columns.
+     */
+    private void migrateUserDictionaries() {
+        Integer legacy = jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM information_schema.columns WHERE table_schema = current_schema() "
+                        + "AND table_name = 'app_users' AND column_name IN ('stream', 'role')",
+                Integer.class);
+        boolean hasLegacy = legacy != null && legacy > 0;
+        if (hasLegacy) {
+            List<Long> ids = jdbcTemplate.queryForList(
+                    "SELECT id FROM app_users WHERE app_role_id IS NULL OR division_id IS NULL "
+                            + "OR stream_id IS NULL OR cluster_id IS NULL OR team_id IS NULL "
+                            + "OR team_role_id IS NULL", Long.class);
+            for (Long id : ids) {
+                Map<String, Object> row = jdbcTemplate.queryForMap(
+                        "SELECT stream, role FROM app_users WHERE id = ?", id);
+                String legacyStream = row.get("stream") == null ? null : row.get("stream").toString();
+                String legacyRole = row.get("role") == null ? Role.EXECUTOR.name() : row.get("role").toString();
+                Role role;
+                try {
+                    role = Role.valueOf(legacyRole.trim().toUpperCase());
+                } catch (IllegalArgumentException e) {
+                    role = Role.EXECUTOR;
+                }
+                final Role targetRole = role;
+                userRepository.findById(id).ifPresent(u -> {
+                    applyOrganization(u, legacyStream, targetRole);
+                    userRepository.save(u);
+                });
+            }
+            if (!ids.isEmpty()) {
+                log.info("Пользователи переведены на справочники: {}", ids.size());
+            }
+        }
+        // Make the dictionary links mandatory (works on empty/fresh DB and after backfill).
+        Integer nullableCount = jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM information_schema.columns WHERE table_schema = current_schema() "
+                        + "AND table_name = 'app_users' AND column_name IN ('division_id', 'stream_id', "
+                        + "'cluster_id', 'team_id', 'team_role_id', 'app_role_id') AND is_nullable = 'YES'",
+                Integer.class);
+        if (nullableCount != null && nullableCount > 0) {
+            for (String column : USER_DICTIONARY_COLUMNS) {
+                try {
+                    jdbcTemplate.execute("ALTER TABLE app_users ALTER COLUMN " + column + " SET NOT NULL");
+                } catch (Exception e) {
+                    log.warn("Не удалось установить NOT NULL на app_users.{}: {}", column, e.getMessage());
+                }
+            }
+        }
+        if (hasLegacy) {
+            try {
+                jdbcTemplate.execute("ALTER TABLE app_users DROP COLUMN IF EXISTS stream");
+                jdbcTemplate.execute("ALTER TABLE app_users DROP COLUMN IF EXISTS role");
+                log.info("Удалены устаревшие колонки app_users.stream и app_users.role");
+            } catch (Exception e) {
+                log.warn("Не удалось удалить устаревшие колонки app_users: {}", e.getMessage());
+            }
+        }
+    }
+
+    /** Assigns the whole org chain (Управление → Стрим → Кластер → Команда) and both roles. */
+    private void applyOrganization(AppUser user, String streamName, Role role) {
+        List<Stream> allStreams = streamRepository.findAll();
+        Stream targetStream = null;
+        if (streamName != null && !streamName.isBlank()) {
+            String wanted = streamName.trim();
+            for (Stream s : allStreams) {
+                if (s.getName() != null && s.getName().trim().equalsIgnoreCase(wanted)) {
+                    targetStream = s;
+                    break;
+                }
+            }
+        }
+        if (targetStream == null && !allStreams.isEmpty()) {
+            targetStream = allStreams.stream().min(Comparator.comparing(Stream::getId)).orElse(null);
+        }
+        user.setStream(targetStream);
+
+        Division division = targetStream == null ? null : targetStream.getDivision();
+        if (division == null) {
+            division = divisionRepository.findAll().stream()
+                    .min(Comparator.comparing(Division::getId)).orElse(null);
+        }
+        user.setDivision(division);
+
+        Cluster cluster = null;
+        if (targetStream != null && targetStream.getId() != null) {
+            for (Cluster c : clusterRepository.findAll()) {
+                if (c.getStream() != null && targetStream.getId().equals(c.getStream().getId())
+                        && (cluster == null || c.getId() < cluster.getId())) {
+                    cluster = c;
+                }
+            }
+        }
+        if (cluster == null) {
+            cluster = clusterRepository.findAll().stream()
+                    .min(Comparator.comparing(Cluster::getId)).orElse(null);
+        }
+        user.setCluster(cluster);
+
+        Team team = null;
+        if (cluster != null && cluster.getId() != null) {
+            for (Team t : teamRepository.findAll()) {
+                if (t.getCluster() != null && cluster.getId().equals(t.getCluster().getId())
+                        && (team == null || t.getId() < team.getId())) {
+                    team = t;
+                }
+            }
+        }
+        if (team == null) {
+            team = teamRepository.findAll().stream()
+                    .min(Comparator.comparing(Team::getId)).orElse(null);
+        }
+        user.setTeam(team);
+
+        Role effectiveRole = role == null ? Role.EXECUTOR : role;
+        String teamRoleName = effectiveRole == Role.EXECUTOR
+                ? "Участник команды" : "Руководитель команды";
+        TeamRole teamRole = teamRoleRepository.findByName(teamRoleName).orElse(null);
+        if (teamRole == null) {
+            teamRole = teamRoleRepository.findAll().stream()
+                    .min(Comparator.comparing(TeamRole::getId)).orElse(null);
+        }
+        user.setTeamRole(teamRole);
+
+        AppRole appRole = appRoleRepository.findByCode(effectiveRole.name()).orElse(null);
+        if (appRole == null) {
+            appRole = appRoleRepository.findAll().stream()
+                    .min(Comparator.comparing(AppRole::getId)).orElse(null);
+        }
+        user.setAppRole(appRole);
     }
 
     private void saveTask(String title, String description, Priority priority, LocalDate dueDate,
