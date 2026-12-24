@@ -66,6 +66,7 @@ public class MainView extends BaseView {
     private final Set<Long> parentIdsInView = new HashSet<>();
 
     public MainView(TaskService service, CurrentUserService currentUsers) {
+        super(currentUsers);
         this.service = service;
         this.currentUsers = currentUsers;
         AppUser user = currentUsers.get();

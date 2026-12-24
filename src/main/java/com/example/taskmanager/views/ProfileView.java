@@ -40,6 +40,7 @@ public class ProfileView extends BaseView {
 
     public ProfileView(AppUserRepository users, PasswordEncoder passwordEncoder,
                        CurrentUserService currentUsers) {
+        super(currentUsers);
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.currentUsers = currentUsers;

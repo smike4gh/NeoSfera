@@ -1,13 +1,20 @@
 package com.example.taskmanager.views;
 
+import com.example.taskmanager.model.AppUser;
+import com.example.taskmanager.model.ThemeMode;
+import com.example.taskmanager.service.CurrentUserService;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.UI;
+import com.vaadin.flow.component.AttachEvent;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.icon.Icon;
+import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.orderedlayout.FlexComponent;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+import com.vaadin.flow.component.page.ColorScheme;
 import com.vaadin.flow.component.tabs.Tab;
 import com.vaadin.flow.component.tabs.Tabs;
 import com.vaadin.flow.server.VaadinServletRequest;
@@ -17,11 +24,32 @@ import org.springframework.security.web.authentication.logout.SecurityContextLog
 
 public abstract class BaseView extends VerticalLayout {
 
-    protected BaseView() {
+    private final CurrentUserService baseUsers;
+
+    protected BaseView(CurrentUserService baseUsers) {
+        this.baseUsers = baseUsers;
         setSizeFull();
         setPadding(true);
         setSpacing(true);
         getStyle().set("max-width", "1320px").set("margin", "0 auto");
+    }
+
+    @Override
+    protected void onAttach(AttachEvent attachEvent) {
+        super.onAttach(attachEvent);
+        applySavedTheme(attachEvent.getUI());
+    }
+
+    /** Applies the colour scheme stored on the signed-in user (DARK when unknown). */
+    private void applySavedTheme(UI ui) {
+        if (ui == null) {
+            return;
+        }
+        AppUser me = baseUsers == null ? null : baseUsers.get();
+        ThemeMode mode = me == null ? ThemeMode.DARK : me.getTheme();
+        ui.getPage().setColorScheme(mode == ThemeMode.LIGHT
+                ? ColorScheme.Value.LIGHT
+                : ColorScheme.Value.DARK);
     }
 
     protected String currentUsername() {
@@ -92,7 +120,29 @@ public abstract class BaseView extends VerticalLayout {
         Button logout = new Button("Выйти", e -> logout());
         logout.addThemeVariants(ButtonVariant.LUMO_TERTIARY_INLINE);
 
-        HorizontalLayout right = new HorizontalLayout(user, logout);
+        AppUser me = baseUsers == null ? null : baseUsers.get();
+        ThemeMode startMode = me == null ? ThemeMode.DARK : me.getTheme();
+        Button themeToggle = new Button();
+        themeToggle.addThemeVariants(ButtonVariant.LUMO_TERTIARY_INLINE);
+        themeToggle.getElement().setAttribute("aria-label", "Переключить тему");
+        applyThemeButton(themeToggle, startMode);
+        themeToggle.addClickListener(e -> {
+            AppUser current = baseUsers == null ? null : baseUsers.get();
+            ThemeMode now = current == null ? ThemeMode.DARK : current.getTheme();
+            ThemeMode next = now.other();
+            if (current != null) {
+                baseUsers.updateTheme(current, next);
+            }
+            UI ui = UI.getCurrent();
+            if (ui != null) {
+                ui.getPage().setColorScheme(next == ThemeMode.LIGHT
+                        ? ColorScheme.Value.LIGHT
+                        : ColorScheme.Value.DARK);
+            }
+            applyThemeButton(themeToggle, next);
+        });
+
+        HorizontalLayout right = new HorizontalLayout(user, themeToggle, logout);
         right.setAlignItems(FlexComponent.Alignment.CENTER);
         right.setSpacing(true);
 
@@ -110,6 +160,12 @@ public abstract class BaseView extends VerticalLayout {
         header.setWidthFull();
         header.getStyle().set("gap", "8px");
         return header;
+    }
+
+    /** Toggle button shows the scheme it will switch to. */
+    private void applyThemeButton(Button button, ThemeMode current) {
+        button.setIcon(new Icon(current == ThemeMode.DARK ? VaadinIcon.SUN_O : VaadinIcon.MOON_O));
+        button.setText(current == ThemeMode.DARK ? "Светлая тема" : "Тёмная тема");
     }
 
     protected void logout() {

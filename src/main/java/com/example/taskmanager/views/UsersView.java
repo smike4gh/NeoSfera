@@ -32,6 +32,7 @@ public class UsersView extends BaseView {
     private final Grid<AppUser> grid = new Grid<>(AppUser.class, false);
 
     public UsersView(AppUserRepository users, PasswordEncoder passwordEncoder, CurrentUserService currentUsers) {
+        super(currentUsers);
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.currentUsers = currentUsers;

@@ -36,6 +36,11 @@ public class AppUser {
     @Column(nullable = false, length = 50)
     private Role role = Role.EXECUTOR;
 
+    /** UI colour scheme; null (rows created before the field existed) is treated as DARK. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "theme", length = 10)
+    private ThemeMode theme = ThemeMode.DARK;
+
     public AppUser() {
     }
 
@@ -99,6 +104,14 @@ public class AppUser {
 
     public void setRole(Role role) {
         this.role = role;
+    }
+
+    public ThemeMode getTheme() {
+        return theme == null ? ThemeMode.DARK : theme;
+    }
+
+    public void setTheme(ThemeMode theme) {
+        this.theme = theme;
     }
 
     /** Display name for combo boxes and tables. */

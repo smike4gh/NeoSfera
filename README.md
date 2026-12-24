@@ -13,6 +13,7 @@ UI — Vaadin Flow 25.3.10 (Java 25, без единой строки JS), до�
   - **Руководитель** — выполняет назначенные на него задачи и создаёт дочерние задачи (с выбором родительской) на исполнителей
   - **Исполнитель** — видит только назначенные на него задачи и может лишь менять им статус (Назначено / В работе / Выполнено)
 - Крупный центрированный заголовок «Менеджер задач NeoSfera» и навигация вкладками (Задачи / Пользователи / Профиль)
+- Тёмная и светлая темы (Aura): по умолчанию тёмная; переключатель «Светлая тема» / «Тёмная тема» в шапке, выбор сохраняется в `app_users.theme` для пользователя
 - Задачи: название, описание, приоритет, срок, исполнитель, родительская задача, статус
 - Номер задачи: присваивается автоматически автоинкрементом (`tasks.task_number`), показывается в колонке «№», не редактируется
 - Статус задачи: **Назначено / В работе / Выполнено** — меняется выпадающим списком прямо в таблице (админ, исполнитель, создатель) или в диалоге редактирования
@@ -36,11 +37,13 @@ UI — Vaadin Flow 25.3.10 (Java 25, без единой строки JS), до�
 ```
 src/main/java/com/example/taskmanager/
 ├── TaskManagerApplication.java
+├── config/AppShell.java           # AppShellConfigurator: @StyleSheet(Aura.STYLESHEET), @ColorScheme(DARK)
 ├── config/DataInitializer.java    # сид демо-задач и пользователей
 ├── model/Task.java                # @Entity tasks (+ assignee, createdBy, parent, status)
 ├── model/Priority.java
 ├── model/TaskStatus.java          # ASSIGNED / IN_PROGRESS / DONE (Назначено / В работе / Выполнено)
-├── model/AppUser.java             # @Entity app_users: ФИО, email, стрим, логин, пароль, роль
+├── model/ThemeMode.java           # DARK / LIGHT (тема интерфейса)
+├── model/AppUser.java             # @Entity app_users: ФИО, email, стрим, логин, пароль, роль, тема
 ├── model/Role.java                # ADMIN / MANAGER / EXECUTOR (русские подписи)
 ├── model/TaskComment.java         # @Entity task_comments
 ├── repository/TaskRepository.java
@@ -50,7 +53,7 @@ src/main/java/com/example/taskmanager/
 ├── service/TaskService.java       # видимость и права по ролям
 ├── service/CurrentUserService.java
 └── views/
-    ├── BaseView.java              # верхняя панель: навигация, «Вы: …», «Выйти»
+    ├── BaseView.java              # верхняя панель: навигация, «Вы: …», переключатель темы, «Выйти»
     ├── LoginView.java             # @Route("login"), @AnonymousAllowed
     ├── MainView.java              # @Route(""), @RolesAllowed({"ADMIN","MANAGER","EXECUTOR"})
     ├── UsersView.java             # @Route("users"), @RolesAllowed("ADMIN")
