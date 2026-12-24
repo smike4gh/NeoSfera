@@ -21,7 +21,8 @@ UI — Vaadin Flow 25.3.10 (Java 25, без единой строки JS), до�
 - Дерево подзадач: дочерние строки под родителем с отступом; колонка «Прогресс» — полоса и «выполнено/всего» по подзадачам; подзадачи можно сворачивать и раскрывать кнопкой ▾/▸ у родителя
 - Комментарии к задачам: кнопка «💬 N», диалог со списком (автор, время, текст) и отправкой; при удалении задачи комментарии удаляются
 - Фильтры: все / активные / в работе / выполненные, по исполнителю, по родительской задаче; поиск по названию; подсветка просроченных; сводка; сортировка
-- Всё хранится в PostgreSQL (таблицы `tasks`, `app_users`, `task_comments`)
+- Справочники в БД: **Управление** (`divisions`), **Стрим** (`streams`), **Кластер** (`clusters`), **Команда** (`teams`), **Роли в команде** (`team_roles`), **Роли в приложении** (`app_roles`); иерархия Управление → Стрим → Кластер → Команда, начальные значения и комментарии к таблицам создаются автоматически
+- Всё хранится в PostgreSQL (таблицы `tasks`, `app_users`, `task_comments` и справочники)
 
 ## Демо-учётки
 
@@ -46,9 +47,21 @@ src/main/java/com/example/taskmanager/
 ├── model/AppUser.java             # @Entity app_users: ФИО, email, стрим, логин, пароль, роль, тема
 ├── model/Role.java                # ADMIN / MANAGER / EXECUTOR (русские подписи)
 ├── model/TaskComment.java         # @Entity task_comments
+├── model/Division.java            # @Entity divisions — справочник «Управление»
+├── model/Stream.java              # @Entity streams — справочник «Стрим» (→ управление)
+├── model/Cluster.java             # @Entity clusters — справочник «Кластер» (→ стрим)
+├── model/Team.java                # @Entity teams — справочник «Команда» (→ кластер)
+├── model/TeamRole.java            # @Entity team_roles — справочник «Роли в команде»
+├── model/AppRole.java             # @Entity app_roles — справочник «Роли в приложении» (ADMIN / MANAGER / EXECUTOR)
 ├── repository/TaskRepository.java
 ├── repository/AppUserRepository.java
 ├── repository/TaskCommentRepository.java
+├── repository/DivisionRepository.java
+├── repository/StreamRepository.java
+├── repository/ClusterRepository.java
+├── repository/TeamRepository.java
+├── repository/TeamRoleRepository.java
+├── repository/AppRoleRepository.java
 ├── security/SecurityConfig.java   # Spring Security + VaadinSecurityConfigurer
 ├── service/TaskService.java       # видимость и права по ролям
 ├── service/CurrentUserService.java
@@ -90,6 +103,20 @@ PostgreSQL 16 установлен user-локально в `~/pgsql`, данн�
 Реквизиты подключения — в `src/main/resources/application.properties`
 (`spring.datasource.*`, `app.admin.*`); пароли на сервере передаются через переменные окружения
 `DB_PASSWORD` / `APP_ADMIN_PASSWORD` в systemd-юните `vaadin-taskmanager.service`.
+
+### Таблицы-справочники
+
+Создаются Hibernate (`ddl-auto=update`), заполняются идемпотентно в `DataInitializer`
+по наименованию/коду; в БД им заданы комментарии (`COMMENT ON TABLE/COLUMN`).
+
+| Справочник | Таблица | Поля | Начальные значения |
+|---|---|---|---|
+| Управление | `divisions` | `id`, `name` (уник.), `description` | Административное управление, Управление продаж, Управление маркетинга |
+| Стрим | `streams` | `id`, `name` (уник.), `description`, `division_id` → `divisions` | Управление, Продажи, Маркетинг |
+| Кластер | `clusters` | `id`, `name` (уник.), `description`, `stream_id` → `streams` | Кластер корпоративных продаж, Кластер розничных продаж, Кластер интернет-маркетинга, Кластер административный |
+| Команда | `teams` | `id`, `name` (уник.), `description`, `cluster_id` → `clusters` | Команда корпоративных продаж, Команда розничных продаж, Команда маркетинга, Команда управления |
+| Роли в команде | `team_roles` | `id`, `name` (уник.), `description` | Руководитель команды, Заместитель руководителя команды, Участник команды |
+| Роли в приложении | `app_roles` | `id`, `code` (уник.), `name` (уник.), `description` | ADMIN — Администратор, MANAGER — Руководитель, EXECUTOR — Исполнитель |
 
 ### Развёртывание на новой базе (пример для PostgreSQL на Windows/Linux)
 

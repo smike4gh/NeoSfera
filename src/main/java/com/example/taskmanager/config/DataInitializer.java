@@ -1,14 +1,26 @@
 package com.example.taskmanager.config;
 
+import com.example.taskmanager.model.AppRole;
 import com.example.taskmanager.model.AppUser;
+import com.example.taskmanager.model.Cluster;
+import com.example.taskmanager.model.Division;
 import com.example.taskmanager.model.Priority;
 import com.example.taskmanager.model.Role;
+import com.example.taskmanager.model.Stream;
 import com.example.taskmanager.model.Task;
 import com.example.taskmanager.model.TaskComment;
 import com.example.taskmanager.model.TaskStatus;
+import com.example.taskmanager.model.Team;
+import com.example.taskmanager.model.TeamRole;
+import com.example.taskmanager.repository.AppRoleRepository;
 import com.example.taskmanager.repository.AppUserRepository;
+import com.example.taskmanager.repository.ClusterRepository;
+import com.example.taskmanager.repository.DivisionRepository;
+import com.example.taskmanager.repository.StreamRepository;
 import com.example.taskmanager.repository.TaskCommentRepository;
 import com.example.taskmanager.repository.TaskRepository;
+import com.example.taskmanager.repository.TeamRepository;
+import com.example.taskmanager.repository.TeamRoleRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -32,6 +44,12 @@ public class DataInitializer implements CommandLineRunner {
     private final TaskRepository taskRepository;
     private final AppUserRepository userRepository;
     private final TaskCommentRepository commentRepository;
+    private final DivisionRepository divisionRepository;
+    private final StreamRepository streamRepository;
+    private final ClusterRepository clusterRepository;
+    private final TeamRepository teamRepository;
+    private final TeamRoleRepository teamRoleRepository;
+    private final AppRoleRepository appRoleRepository;
     private final JdbcTemplate jdbcTemplate;
     private final PasswordEncoder passwordEncoder;
 
@@ -42,11 +60,20 @@ public class DataInitializer implements CommandLineRunner {
     private String adminPassword;
 
     public DataInitializer(TaskRepository taskRepository, AppUserRepository userRepository,
-                           TaskCommentRepository commentRepository, JdbcTemplate jdbcTemplate,
+                           TaskCommentRepository commentRepository, DivisionRepository divisionRepository,
+                           StreamRepository streamRepository, ClusterRepository clusterRepository,
+                           TeamRepository teamRepository, TeamRoleRepository teamRoleRepository,
+                           AppRoleRepository appRoleRepository, JdbcTemplate jdbcTemplate,
                            PasswordEncoder passwordEncoder) {
         this.taskRepository = taskRepository;
         this.userRepository = userRepository;
         this.commentRepository = commentRepository;
+        this.divisionRepository = divisionRepository;
+        this.streamRepository = streamRepository;
+        this.clusterRepository = clusterRepository;
+        this.teamRepository = teamRepository;
+        this.teamRoleRepository = teamRoleRepository;
+        this.appRoleRepository = appRoleRepository;
         this.jdbcTemplate = jdbcTemplate;
         this.passwordEncoder = passwordEncoder;
     }
@@ -54,6 +81,8 @@ public class DataInitializer implements CommandLineRunner {
     @Override
     public void run(String... args) {
         ensureTaskNumberIdentity();
+        seedDictionaries();
+        applyDictionaryComments();
         AppUser admin = userRepository.findByUsername(adminUsername).orElse(null);
         if (admin == null) {
             String password = adminPassword == null || adminPassword.isBlank()
@@ -156,6 +185,124 @@ public class DataInitializer implements CommandLineRunner {
             jdbcTemplate.execute(sql);
         } catch (Exception e) {
             log.warn("Не удалось включить автоинкремент task_number: {}", e.getMessage());
+        }
+    }
+
+    /** Заполняет справочники начальными значениями (идемпотентно, по наименованию/коду). */
+    private void seedDictionaries() {
+        Division adminDivision = ensureDivision("Административное управление",
+                "Руководство и обеспечивающие функции");
+        Division salesDivision = ensureDivision("Управление продаж",
+                "Продажи и работа с клиентами");
+        Division marketingDivision = ensureDivision("Управление маркетинга",
+                "Маркетинг и продвижение");
+
+        Stream adminStream = ensureStream("Управление", "Административное управление", adminDivision);
+        Stream salesStream = ensureStream("Продажи", "Продажи и работа с клиентами", salesDivision);
+        Stream marketingStream = ensureStream("Маркетинг", "Маркетинг и продвижение", marketingDivision);
+
+        Cluster corporateCluster = ensureCluster("Кластер корпоративных продаж",
+                "Крупные клиенты (B2B)", salesStream);
+        Cluster retailCluster = ensureCluster("Кластер розничных продаж",
+                "Частные клиенты (B2C)", salesStream);
+        Cluster marketingCluster = ensureCluster("Кластер интернет-маркетинга",
+                "Digital-продвижение", marketingStream);
+        Cluster administrativeCluster = ensureCluster("Кластер административный",
+                "Обеспечение работы управления", adminStream);
+
+        ensureTeam("Команда корпоративных продаж", "Продажи B2B", corporateCluster);
+        ensureTeam("Команда розничных продаж", "Продажи B2C", retailCluster);
+        ensureTeam("Команда маркетинга", "Digital-продвижение", marketingCluster);
+        ensureTeam("Команда управления", "Административная поддержка", administrativeCluster);
+
+        ensureTeamRole("Руководитель команды",
+                "Отвечает за результат и распределение задач команды");
+        ensureTeamRole("Заместитель руководителя команды",
+                "Помогает руководителю и замещает его при отсутствии");
+        ensureTeamRole("Участник команды", "Выполняет задачи команды");
+
+        ensureAppRole("ADMIN", "Администратор",
+                "Полный доступ к системе и управление пользователями");
+        ensureAppRole("MANAGER", "Руководитель",
+                "Создаёт задачи, назначает исполнителей, видит задачи своего стрима");
+        ensureAppRole("EXECUTOR", "Исполнитель",
+                "Видит и выполняет назначенные ему задачи");
+    }
+
+    private Division ensureDivision(String name, String description) {
+        return divisionRepository.findByName(name).orElseGet(() -> {
+            log.info("Справочник «Управление»: добавлено '{}'", name);
+            return divisionRepository.save(new Division(name, description));
+        });
+    }
+
+    private Stream ensureStream(String name, String description, Division division) {
+        return streamRepository.findByName(name).orElseGet(() -> {
+            log.info("Справочник «Стрим»: добавлено '{}'", name);
+            return streamRepository.save(new Stream(name, description, division));
+        });
+    }
+
+    private Cluster ensureCluster(String name, String description, Stream stream) {
+        return clusterRepository.findByName(name).orElseGet(() -> {
+            log.info("Справочник «Кластер»: добавлено '{}'", name);
+            return clusterRepository.save(new Cluster(name, description, stream));
+        });
+    }
+
+    private Team ensureTeam(String name, String description, Cluster cluster) {
+        return teamRepository.findByName(name).orElseGet(() -> {
+            log.info("Справочник «Команда»: добавлено '{}'", name);
+            return teamRepository.save(new Team(name, description, cluster));
+        });
+    }
+
+    private TeamRole ensureTeamRole(String name, String description) {
+        return teamRoleRepository.findByName(name).orElseGet(() -> {
+            log.info("Справочник «Роли в команде»: добавлено '{}'", name);
+            return teamRoleRepository.save(new TeamRole(name, description));
+        });
+    }
+
+    private AppRole ensureAppRole(String code, String name, String description) {
+        return appRoleRepository.findByCode(code).orElseGet(() -> {
+            log.info("Справочник «Роли в приложении»: добавлено '{}' ({})", name, code);
+            return appRoleRepository.save(new AppRole(code, name, description));
+        });
+    }
+
+    /** Комментарии к таблицам-справочникам для удобства просмотра в БД. */
+    private void applyDictionaryComments() {
+        String[] sqls = {
+                "COMMENT ON TABLE divisions IS 'Справочник «Управление»'",
+                "COMMENT ON COLUMN divisions.name IS 'Наименование управления'",
+                "COMMENT ON COLUMN divisions.description IS 'Описание'",
+                "COMMENT ON TABLE streams IS 'Справочник «Стрим»'",
+                "COMMENT ON COLUMN streams.name IS 'Наименование стрима'",
+                "COMMENT ON COLUMN streams.description IS 'Описание'",
+                "COMMENT ON COLUMN streams.division_id IS 'Управление, к которому относится стрим'",
+                "COMMENT ON TABLE clusters IS 'Справочник «Кластер»'",
+                "COMMENT ON COLUMN clusters.name IS 'Наименование кластера'",
+                "COMMENT ON COLUMN clusters.description IS 'Описание'",
+                "COMMENT ON COLUMN clusters.stream_id IS 'Стрим, к которому относится кластер'",
+                "COMMENT ON TABLE teams IS 'Справочник «Команда»'",
+                "COMMENT ON COLUMN teams.name IS 'Наименование команды'",
+                "COMMENT ON COLUMN teams.description IS 'Описание'",
+                "COMMENT ON COLUMN teams.cluster_id IS 'Кластер, к которому относится команда'",
+                "COMMENT ON TABLE team_roles IS 'Справочник «Роли в команде»'",
+                "COMMENT ON COLUMN team_roles.name IS 'Наименование роли в команде'",
+                "COMMENT ON COLUMN team_roles.description IS 'Описание'",
+                "COMMENT ON TABLE app_roles IS 'Справочник «Роли в приложении»'",
+                "COMMENT ON COLUMN app_roles.code IS 'Код роли (ADMIN, MANAGER, EXECUTOR)'",
+                "COMMENT ON COLUMN app_roles.name IS 'Наименование роли в приложении'",
+                "COMMENT ON COLUMN app_roles.description IS 'Описание'"
+        };
+        for (String sql : sqls) {
+            try {
+                jdbcTemplate.execute(sql);
+            } catch (Exception e) {
+                log.debug("Не удалось выполнить комментарий к справочнику: {}", e.getMessage());
+            }
         }
     }
 
