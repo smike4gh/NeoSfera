@@ -43,6 +43,21 @@ public class DataInitializer implements CommandLineRunner {
     private static final String MANAGER_PASSWORD = "Manager2026!";
     private static final String EXECUTOR_PASSWORD = "Exec2026!";
 
+    // Справочник «Управление»
+    private static final String[] DIVISION_NAMES = {
+            "дополнительный офис \"Крымский региональный центр\" в г. Симферополе",
+            "ИГК/ Айтибазис",
+            "ИГК/ Департамент поддержки прикладных систем и сервисов",
+            "ИГК/ Неофлекс",
+            "ИГК/ Орбита Эмплай",
+            "ИГК/ Софт Трейд",
+            "отдел ИТ",
+            "Управление сопровождения и эксплуатации систем корпоративного бизнеса"
+    };
+    private static final String[] RETIRED_DIVISION_NAMES = {
+            "Административное управление", "Управление продаж", "Управление маркетинга"
+    };
+
     // Справочник «Стрим»
     private static final String STREAM_BROKER =
             "Сопровождение брокерских, инвестиционных, кредитных и CRM-сервисов (УСиЭСКБ)";
@@ -163,6 +178,7 @@ public class DataInitializer implements CommandLineRunner {
     public void run(String... args) {
         ensureTaskNumberIdentity();
         seedDictionaries();
+        migrateDivisions();
         migrateStreamsAndClusters();
         migrateTeamRoles();
         migrateTeams();
@@ -278,12 +294,9 @@ public class DataInitializer implements CommandLineRunner {
 
     /** Заполняет справочники начальными значениями (идемпотентно, по наименованию/коду). */
     private void seedDictionaries() {
-        Division adminDivision = ensureDivision("Административное управление",
-                "Руководство и обеспечивающие функции");
-        Division salesDivision = ensureDivision("Управление продаж",
-                "Продажи и работа с клиентами");
-        Division marketingDivision = ensureDivision("Управление маркетинга",
-                "Маркетинг и продвижение");
+        for (String name : DIVISION_NAMES) {
+            ensureDivision(name, null);
+        }
 
         for (String name : STREAM_NAMES) {
             ensureStream(name, null, null);
@@ -487,6 +500,27 @@ public class DataInitializer implements CommandLineRunner {
     }
 
     /**
+     * Replaces the old demo divisions with the reference list;
+     * users and streams pointing to retired divisions become unassigned (NULL).
+     */
+    private void migrateDivisions() {
+        int migrated = 0;
+        for (String name : RETIRED_DIVISION_NAMES) {
+            Division old = divisionRepository.findByName(name).orElse(null);
+            if (old == null) {
+                continue;
+            }
+            jdbcTemplate.update("update app_users set division_id = null where division_id = ?", old.getId());
+            jdbcTemplate.update("update streams set division_id = null where division_id = ?", old.getId());
+            divisionRepository.deleteById(old.getId());
+            migrated++;
+        }
+        if (migrated > 0) {
+            log.info("Справочник «Управление»: устаревшие значения заменены ({})", migrated);
+        }
+    }
+
+    /**
      * Replaces the old demo teams with the reference list and re-assigns users
      * whose team pointed to a retired row.
      */
@@ -677,10 +711,6 @@ public class DataInitializer implements CommandLineRunner {
         int streamIndex = Math.max(allStreams.indexOf(targetStream), 0);
 
         Division division = targetStream == null ? null : targetStream.getDivision();
-        if (division == null) {
-            division = divisionRepository.findAll().stream()
-                    .min(Comparator.comparing(Division::getId)).orElse(null);
-        }
         user.setDivision(division);
 
         List<Cluster> allClusters = new ArrayList<>(clusterRepository.findAll());
