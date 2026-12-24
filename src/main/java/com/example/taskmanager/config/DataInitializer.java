@@ -83,6 +83,7 @@ public class DataInitializer implements CommandLineRunner {
     public void run(String... args) {
         ensureTaskNumberIdentity();
         seedDictionaries();
+        migrateTeamRoles();
         applyDictionaryComments();
         migrateUserDictionaries();
         AppUser admin = userRepository.findByUsername(adminUsername).orElse(null);
@@ -221,11 +222,18 @@ public class DataInitializer implements CommandLineRunner {
         ensureTeam("Команда маркетинга", "Digital-продвижение", marketingCluster);
         ensureTeam("Команда управления", "Административная поддержка", administrativeCluster);
 
-        ensureTeamRole("Руководитель команды",
-                "Отвечает за результат и распределение задач команды");
-        ensureTeamRole("Заместитель руководителя команды",
-                "Помогает руководителю и замещает его при отсутствии");
-        ensureTeamRole("Участник команды", "Выполняет задачи команды");
+        ensureTeamRole("ИТ-куратор стрима", null);
+        ensureTeamRole("ИТ-лидер кластера", null);
+        ensureTeamRole("ИТ-лидер команды", null);
+        ensureTeamRole("ИТ-лидер стрима", null);
+        ensureTeamRole("Куратор стрима", null);
+        ensureTeamRole("Лидер Кластера", null);
+        ensureTeamRole("Лидер команды", null);
+        ensureTeamRole("Лидер стрима", null);
+        ensureTeamRole("Участник команды", null);
+        ensureTeamRole("Участник команды/Скрам-мастер", null);
+        ensureTeamRole("Участник стрима", null);
+        ensureTeamRole("Участник стрима/Скрам-мастер", null);
 
         ensureAppRole("ADMIN", "Администратор",
                 "Полный доступ к системе и управление пользователями");
@@ -393,6 +401,33 @@ public class DataInitializer implements CommandLineRunner {
         }
     }
 
+    /**
+     * Retires the old demo team roles («Руководитель команды», «Заместитель руководителя команды»):
+     * reassigns affected users to «Лидер команды» and removes those dictionary rows.
+     */
+    private void migrateTeamRoles() {
+        String[] retiredNames = {"Руководитель команды", "Заместитель руководителя команды"};
+        TeamRole leader = teamRoleRepository.findByName("Лидер команды").orElse(null);
+        List<TeamRole> retired = new java.util.ArrayList<>();
+        for (String name : retiredNames) {
+            teamRoleRepository.findByName(name).ifPresent(retired::add);
+        }
+        if (retired.isEmpty()) {
+            return;
+        }
+        if (leader != null) {
+            for (AppUser u : userRepository.findAll()) {
+                if (u.getTeamRole() != null && retiredNames[0].equals(u.getTeamRole().getName())
+                        || u.getTeamRole() != null && retiredNames[1].equals(u.getTeamRole().getName())) {
+                    u.setTeamRole(leader);
+                    userRepository.save(u);
+                }
+            }
+        }
+        teamRoleRepository.deleteAll(retired);
+        log.info("Устаревшие роли в команде удалены, пользователи переведены на «Лидер команды»");
+    }
+
     /** Assigns the whole org chain (Управление → Стрим → Кластер → Команда) and both roles. */
     private void applyOrganization(AppUser user, String streamName, Role role) {
         List<Stream> allStreams = streamRepository.findAll();
@@ -450,7 +485,7 @@ public class DataInitializer implements CommandLineRunner {
 
         Role effectiveRole = role == null ? Role.EXECUTOR : role;
         String teamRoleName = effectiveRole == Role.EXECUTOR
-                ? "Участник команды" : "Руководитель команды";
+                ? "Участник команды" : "Лидер команды";
         TeamRole teamRole = teamRoleRepository.findByName(teamRoleName).orElse(null);
         if (teamRole == null) {
             teamRole = teamRoleRepository.findAll().stream()
