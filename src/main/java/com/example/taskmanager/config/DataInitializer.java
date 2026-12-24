@@ -12,6 +12,7 @@ import com.example.taskmanager.model.TaskComment;
 import com.example.taskmanager.model.TaskStatus;
 import com.example.taskmanager.model.Team;
 import com.example.taskmanager.model.TeamRole;
+import com.example.taskmanager.model.UserOrgLink;
 import com.example.taskmanager.repository.AppRoleRepository;
 import com.example.taskmanager.repository.AppUserRepository;
 import com.example.taskmanager.repository.ClusterRepository;
@@ -21,6 +22,7 @@ import com.example.taskmanager.repository.TaskCommentRepository;
 import com.example.taskmanager.repository.TaskRepository;
 import com.example.taskmanager.repository.TeamRepository;
 import com.example.taskmanager.repository.TeamRoleRepository;
+import com.example.taskmanager.repository.UserOrgLinkRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -30,6 +32,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 import java.security.SecureRandom;
+import java.sql.Types;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -146,6 +149,7 @@ public class DataInitializer implements CommandLineRunner {
     private final TeamRepository teamRepository;
     private final TeamRoleRepository teamRoleRepository;
     private final AppRoleRepository appRoleRepository;
+    private final UserOrgLinkRepository orgLinkRepository;
     private final JdbcTemplate jdbcTemplate;
     private final PasswordEncoder passwordEncoder;
 
@@ -159,8 +163,8 @@ public class DataInitializer implements CommandLineRunner {
                            TaskCommentRepository commentRepository, DivisionRepository divisionRepository,
                            StreamRepository streamRepository, ClusterRepository clusterRepository,
                            TeamRepository teamRepository, TeamRoleRepository teamRoleRepository,
-                           AppRoleRepository appRoleRepository, JdbcTemplate jdbcTemplate,
-                           PasswordEncoder passwordEncoder) {
+                           AppRoleRepository appRoleRepository, UserOrgLinkRepository orgLinkRepository,
+                           JdbcTemplate jdbcTemplate, PasswordEncoder passwordEncoder) {
         this.taskRepository = taskRepository;
         this.userRepository = userRepository;
         this.commentRepository = commentRepository;
@@ -170,6 +174,7 @@ public class DataInitializer implements CommandLineRunner {
         this.teamRepository = teamRepository;
         this.teamRoleRepository = teamRoleRepository;
         this.appRoleRepository = appRoleRepository;
+        this.orgLinkRepository = orgLinkRepository;
         this.jdbcTemplate = jdbcTemplate;
         this.passwordEncoder = passwordEncoder;
     }
@@ -184,6 +189,8 @@ public class DataInitializer implements CommandLineRunner {
         migrateTeams();
         applyDictionaryComments();
         migrateUserDictionaries();
+        migrateUserOrgLinks();
+        ensureAppRoleNotNull();
         AppUser admin = userRepository.findByUsername(adminUsername).orElse(null);
         if (admin == null) {
             String password = adminPassword == null || adminPassword.isBlank()
@@ -192,23 +199,33 @@ public class DataInitializer implements CommandLineRunner {
             admin = new AppUser(adminUsername, passwordEncoder.encode(password));
             admin.setFullName("Администратор Системы");
             admin.setEmail("admin@neosfera.ru");
-            applyOrganization(admin, STREAM_BROKER, Role.ADMIN);
+            admin.setAppRole(resolveAppRole(Role.ADMIN));
             admin = userRepository.save(admin);
+            ensureOrgLink(admin, STREAM_BROKER, Role.ADMIN);
             log.info("Создан пользователь '{}'", adminUsername);
             if (adminPassword == null || adminPassword.isBlank()) {
                 log.info("Сгенерированный пароль администратора: {}", password);
             }
         }
         // Backfill profile fields for the account created by an older version of the app.
-        if (admin.getFullName() == null || admin.getEmail() == null || admin.getStream() == null
-                || admin.getTeam() == null || admin.getTeamRole() == null || admin.getAppRole() == null) {
-            if (admin.getFullName() == null) admin.setFullName("Администратор Системы");
-            if (admin.getEmail() == null) admin.setEmail("admin@neosfera.ru");
-            if (admin.getStream() == null || admin.getTeam() == null
-                    || admin.getTeamRole() == null || admin.getAppRole() == null) {
-                applyOrganization(admin, STREAM_BROKER, Role.ADMIN);
-            }
+        boolean adminChanged = false;
+        if (admin.getFullName() == null) {
+            admin.setFullName("Администратор Системы");
+            adminChanged = true;
+        }
+        if (admin.getEmail() == null) {
+            admin.setEmail("admin@neosfera.ru");
+            adminChanged = true;
+        }
+        if (admin.getAppRole() == null) {
+            admin.setAppRole(resolveAppRole(Role.ADMIN));
+            adminChanged = true;
+        }
+        if (adminChanged) {
             admin = userRepository.save(admin);
+        }
+        if (orgLinkRepository.findByUserIdOrderByIdAsc(admin.getId()).isEmpty()) {
+            ensureOrgLink(admin, STREAM_BROKER, Role.ADMIN);
         }
 
         AppUser manager = ensureUser("manager", MANAGER_PASSWORD, Role.MANAGER,
@@ -413,89 +430,118 @@ public class DataInitializer implements CommandLineRunner {
             AppUser u = new AppUser(username, passwordEncoder.encode(rawPassword));
             u.setFullName(fullName);
             u.setEmail(email);
-            applyOrganization(u, streamName, role);
+            u.setAppRole(resolveAppRole(role));
+            u = userRepository.save(u);
+            ensureOrgLink(u, streamName, role);
             log.info("Создан демо-пользователь '{}' ({})", username, role.getLabel());
-            return userRepository.save(u);
+            return u;
         });
     }
 
     // ---- Справочники оргструктуры пользователей ----
 
-    private static final String[] USER_REQUIRED_DICTIONARY_COLUMNS = {
-            "stream_id", "team_id", "team_role_id", "app_role_id"
-    };
-    private static final String[] USER_OPTIONAL_DICTIONARY_COLUMNS = {
-            "division_id", "cluster_id"
-    };
-
     /**
-     * Older app_users table had free-text `stream` and enum `role` columns.
-     * Adds dictionary links (Hibernate already added the nullable FK columns),
-     * backfills them from the legacy values, makes them NOT NULL and drops the legacy columns.
+     * Very old app_users had free-text `stream` and enum `role` columns. Backfills temporary
+     * single-link FK columns (division_id..team_role_id, app_role_id) from them, then
+     * migrateUserOrgLinks moves those into user_org_links and drops the temporary columns.
      */
     private void migrateUserDictionaries() {
-        Integer legacy = jdbcTemplate.queryForObject(
-                "SELECT count(*) FROM information_schema.columns WHERE table_schema = current_schema() "
-                        + "AND table_name = 'app_users' AND column_name IN ('stream', 'role')",
-                Integer.class);
-        boolean hasLegacy = legacy != null && legacy > 0;
-        if (hasLegacy) {
-            List<Long> ids = jdbcTemplate.queryForList(
-                    "SELECT id FROM app_users WHERE app_role_id IS NULL OR division_id IS NULL "
-                            + "OR stream_id IS NULL OR cluster_id IS NULL OR team_id IS NULL "
-                            + "OR team_role_id IS NULL", Long.class);
-            for (Long id : ids) {
-                Map<String, Object> row = jdbcTemplate.queryForMap(
-                        "SELECT stream, role FROM app_users WHERE id = ?", id);
-                String legacyStream = row.get("stream") == null ? null : row.get("stream").toString();
-                String legacyRole = row.get("role") == null ? Role.EXECUTOR.name() : row.get("role").toString();
-                Role role;
-                try {
-                    role = Role.valueOf(legacyRole.trim().toUpperCase());
-                } catch (IllegalArgumentException e) {
-                    role = Role.EXECUTOR;
-                }
-                final Role targetRole = role;
-                userRepository.findById(id).ifPresent(u -> {
-                    applyOrganization(u, legacyStream, targetRole);
-                    userRepository.save(u);
-                });
-            }
-            if (!ids.isEmpty()) {
-                log.info("Пользователи переведены на справочники: {}", ids.size());
-            }
+        if (!hasColumn("app_users", "stream") || !hasColumn("app_users", "role")) {
+            return;
         }
-        // Mandatory dictionary links: stream, team and both roles (works on fresh DB and after backfill).
-        Integer nullableCount = jdbcTemplate.queryForObject(
-                "SELECT count(*) FROM information_schema.columns WHERE table_schema = current_schema() "
-                        + "AND table_name = 'app_users' AND column_name IN ('stream_id', 'team_id', "
-                        + "'team_role_id', 'app_role_id') AND is_nullable = 'YES'",
-                Integer.class);
-        if (nullableCount != null && nullableCount > 0) {
-            for (String column : USER_REQUIRED_DICTIONARY_COLUMNS) {
-                try {
-                    jdbcTemplate.execute("ALTER TABLE app_users ALTER COLUMN " + column + " SET NOT NULL");
-                } catch (Exception e) {
-                    log.warn("Не удалось установить NOT NULL на app_users.{}: {}", column, e.getMessage());
-                }
-            }
-        }
-        // Управление и Кластер могут быть пустыми.
-        for (String column : USER_OPTIONAL_DICTIONARY_COLUMNS) {
+        jdbcTemplate.execute("ALTER TABLE app_users ADD COLUMN IF NOT EXISTS division_id bigint");
+        jdbcTemplate.execute("ALTER TABLE app_users ADD COLUMN IF NOT EXISTS stream_id bigint");
+        jdbcTemplate.execute("ALTER TABLE app_users ADD COLUMN IF NOT EXISTS cluster_id bigint");
+        jdbcTemplate.execute("ALTER TABLE app_users ADD COLUMN IF NOT EXISTS team_id bigint");
+        jdbcTemplate.execute("ALTER TABLE app_users ADD COLUMN IF NOT EXISTS team_role_id bigint");
+        jdbcTemplate.execute("ALTER TABLE app_users ADD COLUMN IF NOT EXISTS app_role_id bigint");
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList("SELECT id, stream, role FROM app_users");
+        int updated = 0;
+        for (Map<String, Object> row : rows) {
+            Long id = ((Number) row.get("id")).longValue();
+            String legacyStream = row.get("stream") == null ? null : row.get("stream").toString();
+            String legacyRole = row.get("role") == null ? Role.EXECUTOR.name() : row.get("role").toString();
+            Role role;
             try {
-                jdbcTemplate.execute("ALTER TABLE app_users ALTER COLUMN " + column + " DROP NOT NULL");
-            } catch (Exception e) {
-                log.warn("Не удалось разрешить NULL в app_users.{}: {}", column, e.getMessage());
+                role = Role.valueOf(legacyRole.trim().toUpperCase());
+            } catch (IllegalArgumentException e) {
+                role = Role.EXECUTOR;
+            }
+            OrgValues v = resolveOrganization(legacyStream, role);
+            if (v.stream == null || v.team == null || v.teamRole == null || v.appRole == null) {
+                continue;
+            }
+            jdbcTemplate.update(
+                    "update app_users set division_id = ?, stream_id = ?, cluster_id = ?, team_id = ?, "
+                            + "team_role_id = ?, app_role_id = ? where id = ?",
+                    new Object[]{v.division == null ? null : v.division.getId(), v.stream.getId(),
+                            v.cluster == null ? null : v.cluster.getId(), v.team.getId(),
+                            v.teamRole.getId(), v.appRole.getId(), id},
+                    new int[]{Types.BIGINT, Types.BIGINT, Types.BIGINT, Types.BIGINT,
+                            Types.BIGINT, Types.BIGINT, Types.BIGINT});
+            updated++;
+        }
+        jdbcTemplate.execute("ALTER TABLE app_users DROP COLUMN IF EXISTS stream");
+        jdbcTemplate.execute("ALTER TABLE app_users DROP COLUMN IF EXISTS role");
+        log.info("Старые stream/role переведены в справочники: {}", updated);
+    }
+
+    /**
+     * Moves the single org link stored on app_users (division_id, stream_id, cluster_id,
+     * team_id, team_role_id) into the user_org_links table and drops those columns.
+     */
+    private void migrateUserOrgLinks() {
+        String[] oldColumns = {"division_id", "stream_id", "cluster_id", "team_id", "team_role_id"};
+        boolean present = false;
+        for (String col : oldColumns) {
+            if (hasColumn("app_users", col)) {
+                present = true;
+                break;
             }
         }
-        if (hasLegacy) {
-            try {
-                jdbcTemplate.execute("ALTER TABLE app_users DROP COLUMN IF EXISTS stream");
-                jdbcTemplate.execute("ALTER TABLE app_users DROP COLUMN IF EXISTS role");
-                log.info("Удалены устаревшие колонки app_users.stream и app_users.role");
-            } catch (Exception e) {
-                log.warn("Не удалось удалить устаревшие колонки app_users: {}", e.getMessage());
+        if (!present) {
+            return;
+        }
+        int copied = jdbcTemplate.update(
+                "insert into user_org_links (user_id, division_id, stream_id, cluster_id, team_id, team_role_id) "
+                        + "select u.id, u.division_id, u.stream_id, u.cluster_id, u.team_id, u.team_role_id "
+                        + "from app_users u where u.stream_id is not null and u.team_id is not null "
+                        + "and u.team_role_id is not null and not exists "
+                        + "(select 1 from user_org_links l where l.user_id = u.id)");
+        jdbcTemplate.execute("ALTER TABLE app_users "
+                + "DROP COLUMN IF EXISTS division_id, DROP COLUMN IF EXISTS stream_id, "
+                + "DROP COLUMN IF EXISTS cluster_id, DROP COLUMN IF EXISTS team_id, "
+                + "DROP COLUMN IF EXISTS team_role_id");
+        log.info("Связки оргструктуры перенесены в user_org_links: {}", copied);
+    }
+
+    private void ensureAppRoleNotNull() {
+        try {
+            Integer nullable = jdbcTemplate.queryForObject(
+                    "SELECT count(*) FROM information_schema.columns WHERE table_schema = current_schema() "
+                            + "AND table_name = 'app_users' AND column_name = 'app_role_id' AND is_nullable = 'YES'",
+                    Integer.class);
+            if (nullable != null && nullable > 0) {
+                Integer nulls = jdbcTemplate.queryForObject(
+                        "SELECT count(*) FROM app_users WHERE app_role_id IS NULL", Integer.class);
+                if (nulls != null && nulls == 0) {
+                    jdbcTemplate.execute("ALTER TABLE app_users ALTER COLUMN app_role_id SET NOT NULL");
+                }
             }
+        } catch (Exception e) {
+            log.debug("Не удалось проверить NOT NULL для app_users.app_role_id: {}", e.getMessage());
+        }
+    }
+
+    private boolean hasColumn(String table, String column) {
+        try {
+            Integer c = jdbcTemplate.queryForObject(
+                    "SELECT count(*) FROM information_schema.columns WHERE table_schema = current_schema() "
+                            + "AND table_name = ? AND column_name = ?",
+                    Integer.class, table, column);
+            return c != null && c > 0;
+        } catch (Exception e) {
+            return false;
         }
     }
 
@@ -510,7 +556,12 @@ public class DataInitializer implements CommandLineRunner {
             if (old == null) {
                 continue;
             }
-            jdbcTemplate.update("update app_users set division_id = null where division_id = ?", old.getId());
+            if (hasColumn("app_users", "division_id")) {
+                jdbcTemplate.update("update app_users set division_id = null where division_id = ?", old.getId());
+            }
+            if (hasColumn("user_org_links", "division_id")) {
+                jdbcTemplate.update("update user_org_links set division_id = null where division_id = ?", old.getId());
+            }
             jdbcTemplate.update("update streams set division_id = null where division_id = ?", old.getId());
             divisionRepository.deleteById(old.getId());
             migrated++;
@@ -521,34 +572,55 @@ public class DataInitializer implements CommandLineRunner {
     }
 
     /**
-     * Replaces the old demo teams with the reference list and re-assigns users
-     * whose team pointed to a retired row.
+     * Replaces the old demo teams with the reference list and re-points users whose
+     * legacy single team_id pointed to a retired row.
      */
     private void migrateTeams() {
-        boolean hasRetired = false;
+        List<Team> retired = new ArrayList<>();
         for (String name : RETIRED_TEAM_NAMES) {
-            if (teamRepository.findByName(name).isPresent()) {
-                hasRetired = true;
-                break;
-            }
+            teamRepository.findByName(name).ifPresent(retired::add);
         }
-        if (!hasRetired) {
+        if (retired.isEmpty()) {
             return;
         }
         int reassigned = 0;
-        for (AppUser u : userRepository.findAll()) {
-            String currentTeam = u.getTeam() == null ? null : u.getTeam().getName();
-            if (u.getTeam() == null || isRetiredTeam(currentTeam)) {
-                Team target = semanticTeamFor(u.getStream(), u.getRole());
+        if (hasColumn("app_users", "team_id")) {
+            List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                    "SELECT u.id AS user_id, s.name AS stream_name, ar.code AS role_code, u.team_id AS team_id "
+                            + "FROM app_users u LEFT JOIN streams s ON s.id = u.stream_id "
+                            + "LEFT JOIN app_roles ar ON ar.id = u.app_role_id");
+            for (Map<String, Object> row : rows) {
+                Long teamId = row.get("team_id") == null ? null : ((Number) row.get("team_id")).longValue();
+                boolean needs = teamId == null;
+                if (!needs) {
+                    Team current = teamRepository.findById(teamId).orElse(null);
+                    needs = current == null || isRetiredTeam(current.getName());
+                }
+                if (!needs) {
+                    continue;
+                }
+                Stream stream = null;
+                String streamName = row.get("stream_name") == null ? null : row.get("stream_name").toString();
+                if (streamName != null) {
+                    stream = streamRepository.findByName(streamName).orElse(null);
+                }
+                Role role;
+                String code = row.get("role_code") == null ? null : row.get("role_code").toString();
+                try {
+                    role = code == null ? Role.EXECUTOR : Role.valueOf(code.trim().toUpperCase());
+                } catch (IllegalArgumentException e) {
+                    role = Role.EXECUTOR;
+                }
+                Team target = semanticTeamFor(stream, role);
                 if (target != null) {
-                    u.setTeam(target);
-                    userRepository.save(u);
+                    jdbcTemplate.update("update app_users set team_id = ? where id = ?",
+                            target.getId(), row.get("user_id"));
                     reassigned++;
                 }
             }
         }
-        for (String name : RETIRED_TEAM_NAMES) {
-            teamRepository.findByName(name).ifPresent(teamRepository::delete);
+        for (Team t : retired) {
+            teamRepository.deleteById(t.getId());
         }
         log.info("Справочник «Команда»: устаревшие значения заменены, пользователей переназначено: {}", reassigned);
     }
@@ -614,7 +686,12 @@ public class DataInitializer implements CommandLineRunner {
                 continue;
             }
             Long targetId = newStreams.get(Math.min(i, newStreams.size() - 1)).getId();
-            jdbcTemplate.update("update app_users set stream_id = ? where stream_id = ?", targetId, old.getId());
+            if (hasColumn("app_users", "stream_id")) {
+                jdbcTemplate.update("update app_users set stream_id = ? where stream_id = ?", targetId, old.getId());
+            }
+            if (hasColumn("user_org_links", "stream_id")) {
+                jdbcTemplate.update("update user_org_links set stream_id = ? where stream_id = ?", targetId, old.getId());
+            }
             jdbcTemplate.update("update clusters set stream_id = ? where stream_id = ?", targetId, old.getId());
             streamRepository.deleteById(old.getId());
             migratedStreams++;
@@ -634,11 +711,23 @@ public class DataInitializer implements CommandLineRunner {
                 continue;
             }
             Long targetId = i < newClusters.size() ? newClusters.get(i).getId() : null;
+            boolean hasUserCluster = hasColumn("app_users", "cluster_id");
+            boolean hasLinkCluster = hasColumn("user_org_links", "cluster_id");
             if (targetId == null) {
-                jdbcTemplate.update("update app_users set cluster_id = null where cluster_id = ?", old.getId());
+                if (hasUserCluster) {
+                    jdbcTemplate.update("update app_users set cluster_id = null where cluster_id = ?", old.getId());
+                }
+                if (hasLinkCluster) {
+                    jdbcTemplate.update("update user_org_links set cluster_id = null where cluster_id = ?", old.getId());
+                }
                 jdbcTemplate.update("update teams set cluster_id = null where cluster_id = ?", old.getId());
             } else {
-                jdbcTemplate.update("update app_users set cluster_id = ? where cluster_id = ?", targetId, old.getId());
+                if (hasUserCluster) {
+                    jdbcTemplate.update("update app_users set cluster_id = ? where cluster_id = ?", targetId, old.getId());
+                }
+                if (hasLinkCluster) {
+                    jdbcTemplate.update("update user_org_links set cluster_id = ? where cluster_id = ?", targetId, old.getId());
+                }
                 jdbcTemplate.update("update teams set cluster_id = ? where cluster_id = ?", targetId, old.getId());
             }
             clusterRepository.deleteById(old.getId());
@@ -651,12 +740,12 @@ public class DataInitializer implements CommandLineRunner {
 
     /**
      * Retires the old demo team roles («Руководитель команды», «Заместитель руководителя команды»):
-     * reassigns affected users to «Лидер команды» and removes those dictionary rows.
+     * re-points references to «Лидер команды» and removes those dictionary rows.
      */
     private void migrateTeamRoles() {
         String[] retiredNames = {"Руководитель команды", "Заместитель руководителя команды"};
         TeamRole leader = teamRoleRepository.findByName("Лидер команды").orElse(null);
-        List<TeamRole> retired = new java.util.ArrayList<>();
+        List<TeamRole> retired = new ArrayList<>();
         for (String name : retiredNames) {
             teamRoleRepository.findByName(name).ifPresent(retired::add);
         }
@@ -664,11 +753,14 @@ public class DataInitializer implements CommandLineRunner {
             return;
         }
         if (leader != null) {
-            for (AppUser u : userRepository.findAll()) {
-                if (u.getTeamRole() != null && retiredNames[0].equals(u.getTeamRole().getName())
-                        || u.getTeamRole() != null && retiredNames[1].equals(u.getTeamRole().getName())) {
-                    u.setTeamRole(leader);
-                    userRepository.save(u);
+            for (TeamRole old : retired) {
+                if (hasColumn("app_users", "team_role_id")) {
+                    jdbcTemplate.update("update app_users set team_role_id = ? where team_role_id = ?",
+                            leader.getId(), old.getId());
+                }
+                if (hasColumn("user_org_links", "team_role_id")) {
+                    jdbcTemplate.update("update user_org_links set team_role_id = ? where team_role_id = ?",
+                            leader.getId(), old.getId());
                 }
             }
         }
@@ -676,8 +768,17 @@ public class DataInitializer implements CommandLineRunner {
         log.info("Устаревшие роли в команде удалены, пользователи переведены на «Лидер команды»");
     }
 
-    /** Assigns the whole org chain (Управление → Стрим → Кластер → Команда) and both roles. */
-    private void applyOrganization(AppUser user, String streamName, Role role) {
+    private static class OrgValues {
+        Division division;
+        Stream stream;
+        Cluster cluster;
+        Team team;
+        TeamRole teamRole;
+        AppRole appRole;
+    }
+
+    /** Resolves the org chain + roles for a stream name and application role. */
+    private OrgValues resolveOrganization(String streamName, Role role) {
         List<Stream> allStreams = new ArrayList<>(streamRepository.findAll());
         allStreams.sort(Comparator.comparing(Stream::getId));
         Stream targetStream = null;
@@ -689,7 +790,6 @@ public class DataInitializer implements CommandLineRunner {
                     break;
                 }
             }
-            // Старые названия демо-стримов сопоставляются с новыми по порядку.
             if (targetStream == null) {
                 for (int i = 0; i < RETIRED_STREAM_NAMES.length && i < STREAM_NAMES.length; i++) {
                     if (RETIRED_STREAM_NAMES[i].equalsIgnoreCase(wanted)) {
@@ -707,11 +807,11 @@ public class DataInitializer implements CommandLineRunner {
         if (targetStream == null && !allStreams.isEmpty()) {
             targetStream = allStreams.get(0);
         }
-        user.setStream(targetStream);
         int streamIndex = Math.max(allStreams.indexOf(targetStream), 0);
 
-        Division division = targetStream == null ? null : targetStream.getDivision();
-        user.setDivision(division);
+        OrgValues v = new OrgValues();
+        v.stream = targetStream;
+        v.division = targetStream == null ? null : targetStream.getDivision();
 
         List<Cluster> allClusters = new ArrayList<>(clusterRepository.findAll());
         allClusters.sort(Comparator.comparing(Cluster::getId));
@@ -727,7 +827,8 @@ public class DataInitializer implements CommandLineRunner {
         if (cluster == null && !allClusters.isEmpty()) {
             cluster = allClusters.get(Math.min(streamIndex, allClusters.size() - 1));
         }
-        user.setCluster(cluster);
+        v.cluster = cluster;
+
         Role effectiveRole = role == null ? Role.EXECUTOR : role;
         Team team = semanticTeamFor(targetStream, effectiveRole);
         if (team == null) {
@@ -738,23 +839,42 @@ public class DataInitializer implements CommandLineRunner {
                 team = allTeams.get(Math.min(clusterIndex, allTeams.size() - 1));
             }
         }
-        user.setTeam(team);
+        v.team = team;
 
-        String teamRoleName = effectiveRole == Role.EXECUTOR
-                ? "Участник команды" : "Лидер команды";
+        String teamRoleName = effectiveRole == Role.EXECUTOR ? "Участник команды" : "Лидер команды";
         TeamRole teamRole = teamRoleRepository.findByName(teamRoleName).orElse(null);
         if (teamRole == null) {
             teamRole = teamRoleRepository.findAll().stream()
                     .min(Comparator.comparing(TeamRole::getId)).orElse(null);
         }
-        user.setTeamRole(teamRole);
+        v.teamRole = teamRole;
+        v.appRole = resolveAppRole(effectiveRole);
+        return v;
+    }
 
+    private AppRole resolveAppRole(Role role) {
+        Role effectiveRole = role == null ? Role.EXECUTOR : role;
         AppRole appRole = appRoleRepository.findByCode(effectiveRole.name()).orElse(null);
         if (appRole == null) {
             appRole = appRoleRepository.findAll().stream()
                     .min(Comparator.comparing(AppRole::getId)).orElse(null);
         }
-        user.setAppRole(appRole);
+        return appRole;
+    }
+
+    /** Creates the first org link for a seeded/demo user if they have none yet. */
+    private void ensureOrgLink(AppUser user, String streamName, Role role) {
+        if (user == null || user.getId() == null) {
+            return;
+        }
+        if (!orgLinkRepository.findByUserIdOrderByIdAsc(user.getId()).isEmpty()) {
+            return;
+        }
+        OrgValues v = resolveOrganization(streamName, role);
+        if (v.stream == null || v.team == null || v.teamRole == null) {
+            return;
+        }
+        orgLinkRepository.save(new UserOrgLink(user, v.division, v.stream, v.cluster, v.team, v.teamRole));
     }
 
     private void saveTask(String title, String description, Priority priority, LocalDate dueDate,

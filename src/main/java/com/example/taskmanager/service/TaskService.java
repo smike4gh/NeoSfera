@@ -6,10 +6,12 @@ import com.example.taskmanager.model.Stream;
 import com.example.taskmanager.model.Task;
 import com.example.taskmanager.model.TaskComment;
 import com.example.taskmanager.model.TaskStatus;
+import com.example.taskmanager.model.UserOrgLink;
 import com.example.taskmanager.repository.AppUserRepository;
 import com.example.taskmanager.repository.StreamRepository;
 import com.example.taskmanager.repository.TaskCommentRepository;
 import com.example.taskmanager.repository.TaskRepository;
+import com.example.taskmanager.repository.UserOrgLinkRepository;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
@@ -28,13 +30,16 @@ public class TaskService {
     private final AppUserRepository users;
     private final TaskCommentRepository comments;
     private final StreamRepository streamRepository;
+    private final UserOrgLinkRepository orgLinkRepository;
 
     public TaskService(TaskRepository repository, AppUserRepository users,
-                       TaskCommentRepository comments, StreamRepository streamRepository) {
+                       TaskCommentRepository comments, StreamRepository streamRepository,
+                       UserOrgLinkRepository orgLinkRepository) {
         this.repository = repository;
         this.users = users;
         this.comments = comments;
         this.streamRepository = streamRepository;
+        this.orgLinkRepository = orgLinkRepository;
     }
 
     private static boolean sameUser(AppUser a, AppUser b) {
@@ -166,10 +171,18 @@ public class TaskService {
         String normalized = stream.trim();
         List<AppUser> result = new ArrayList<>();
         for (AppUser u : users.findAll()) {
-            if (u.getRole() == Role.MANAGER && u.getStream() != null
-                    && u.getStream().getName() != null
-                    && normalized.equalsIgnoreCase(u.getStream().getName().trim())
-                    && !sameUser(u, exclude)) {
+            if (u.getRole() != Role.MANAGER || sameUser(u, exclude)) {
+                continue;
+            }
+            boolean managesStream = false;
+            for (UserOrgLink link : orgLinkRepository.findByUserIdOrderByIdAsc(u.getId())) {
+                if (link.getStream() != null && link.getStream().getName() != null
+                        && normalized.equalsIgnoreCase(link.getStream().getName().trim())) {
+                    managesStream = true;
+                    break;
+                }
+            }
+            if (managesStream) {
                 result.add(u);
             }
         }

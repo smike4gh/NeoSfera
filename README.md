@@ -6,7 +6,7 @@ UI — Vaadin Flow 25.3.10 (Java 25, без единой строки JS), до�
 ## Что умеет
 
 - Вход по логину/паролю (Spring Security + Vaadin view access control), кнопка «Выйти»
-- Профили пользователей в БД: ФИО, электронная почта, логин, пароль (BCrypt), тема интерфейса и шесть значений из справочников: управление, стрим, кластер, команда, роль в команде, роль в приложении (колонки `division_id`, `stream_id`, `cluster_id`, `team_id`, `team_role_id`, `app_role_id`, внешние ключи на справочники; `division_id` и `cluster_id` могут быть пустыми, остальные NOT NULL)
+- Профили пользователей в БД: ФИО, электронная почта, логин, пароль (BCrypt), тема интерфейса, роль в приложении (`app_users.app_role_id`) и **несколько связок оргструктуры** в таблице `user_org_links` (каждая связка — Управление, Стрим, Кластер, Команда, Роль в команде; `division_id` и `cluster_id` могут быть пустыми, `stream_id`, `team_id`, `team_role_id` — NOT NULL)
 - Смена своего пароля на странице «Профиль»: у руководителя и исполнителя поля ФИО/почты и справочники оргструктуры только для чтения (править профиль может только администратор; остальным — только пароль)
 - Роли (справочник `app_roles`, колонка `app_users.app_role_id`):
   - **Администратор** — редактирует профили пользователей и назначает роли, видит и делает всё, что руководитель и исполнитель
@@ -46,7 +46,8 @@ src/main/java/com/example/taskmanager/
 ├── model/Priority.java
 ├── model/TaskStatus.java          # ASSIGNED / IN_PROGRESS / DONE (Назначено / В работе / Выполнено)
 ├── model/ThemeMode.java           # DARK / LIGHT (тема интерфейса)
-├── model/AppUser.java             # @Entity app_users: ФИО, email, логин, пароль, тема + 6 ссылок на справочники (управление, стрим, кластер, команда, роль в команде, роль в приложении)
+├── model/AppUser.java             # @Entity app_users: ФИО, email, логин, пароль, тема, роль в приложении + связки orgLinks (OneToMany)
+├── model/UserOrgLink.java         # @Entity user_org_links: user_id + division_id, stream_id, cluster_id, team_id, team_role_id
 ├── model/Role.java                # ADMIN / MANAGER / EXECUTOR (русские подписи)
 ├── model/TaskComment.java         # @Entity task_comments
 ├── model/Division.java            # @Entity divisions — справочник «Управление»
@@ -64,6 +65,7 @@ src/main/java/com/example/taskmanager/
 ├── repository/TeamRepository.java
 ├── repository/TeamRoleRepository.java
 ├── repository/AppRoleRepository.java
+├── repository/UserOrgLinkRepository.java
 ├── security/SecurityConfig.java   # Spring Security + VaadinSecurityConfigurer
 ├── service/TaskService.java       # видимость и права по ролям
 ├── service/CurrentUserService.java
@@ -73,7 +75,7 @@ src/main/java/com/example/taskmanager/
     ├── MainView.java              # @Route(""), @RolesAllowed({"ADMIN","MANAGER","EXECUTOR"})
     ├── UsersView.java             # @Route("users"), @RolesAllowed("ADMIN")
     ├── ProfileView.java           # @Route("profile"), смена пароля и профиля
-    ├── OrgFields.java             # 6 связанных ComboBox справочников (каскад Управление → Стрим → Кластер → Команда + роли)
+    ├── OrgFields.java             # 5 связанных ComboBox одной связки (каскад Управление → Стрим → Кластер → Команда + роль в команде)
 ```
 
 ## Запуск (dev)
@@ -121,15 +123,18 @@ PostgreSQL 16 установлен user-локально в `~/pgsql`, данн�
 | Роли в команде | `team_roles` | `id`, `name` (уник.), `description` | ИТ-куратор стрима, ИТ-лидер кластера, ИТ-лидер команды, ИТ-лидер стрима, Куратор стрима, Лидер Кластера, Лидер команды, Лидер стрима, Участник команды, Участник команды/Скрам-мастер, Участник стрима, Участник стрима/Скрам-мастер |
 | Роли в приложении | `app_roles` | `id`, `code` (уник.), `name` (уник.), `description` | ADMIN — Администратор, MANAGER — Руководитель, EXECUTOR — Исполнитель |
 
-Пользователи (`app_users`) ссылаются на все шесть справочников: `division_id`, `stream_id`,
-`cluster_id`, `team_id`, `team_role_id`, `app_role_id` (внешние ключи; `division_id` и `cluster_id`
-могут быть пустыми, `stream_id`, `team_id`, `team_role_id`, `app_role_id` — NOT NULL).
-При миграции старой БД свободный текст `app_users.stream` и enum-колонка `app_users.role`
-переносятся в справочники автоматически, после чего устаревшие колонки удаляются.
-В интерфейсе (диалог пользователя и профиль администратора) справочники выбираются
-каскадом: Управление → Стрим → Кластер → Команда, отдельно — роль в команде и роль в приложении.
-Управление и Кластер можно очистить (кнопка ×): без управления показываются все стримы,
-без кластера — все команды.
+Пользователи (`app_users`) имеют роль в приложении (`app_role_id`) и **несколько связок
+оргструктуры** в таблице `user_org_links`: `user_id`, `division_id`, `stream_id`, `cluster_id`,
+`team_id`, `team_role_id` (внешние ключи; `division_id` и `cluster_id` могут быть пустыми,
+`stream_id`, `team_id`, `team_role_id` — NOT NULL). При миграции старой БД значения
+`app_users.division_id/stream_id/cluster_id/team_id/team_role_id` переносятся в первую связку
+пользователя, после чего эти колонки удаляются; ещё более старые `stream`/`role` также
+конвертируются автоматически.
+В интерфейсе (диалог пользователя) связки добавляются, редактируются и удаляются отдельно;
+в каждой связке справочники выбираются каскадом: Управление → Стрим → Кластер → Команда,
+отдельно — роль в команде. Управление и Кластер можно очистить (кнопка ×): без управления
+показываются все стримы, без кластера — все команды. В «Профиле» связки отображаются
+только для чтения.
 
 ### Развёртывание на новой базе (пример для PostgreSQL на Windows/Linux)
 

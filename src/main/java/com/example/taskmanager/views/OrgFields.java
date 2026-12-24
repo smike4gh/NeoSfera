@@ -1,13 +1,11 @@
 package com.example.taskmanager.views;
 
-import com.example.taskmanager.model.AppRole;
-import com.example.taskmanager.model.AppUser;
 import com.example.taskmanager.model.Cluster;
 import com.example.taskmanager.model.Division;
 import com.example.taskmanager.model.Stream;
 import com.example.taskmanager.model.Team;
 import com.example.taskmanager.model.TeamRole;
-import com.example.taskmanager.repository.AppRoleRepository;
+import com.example.taskmanager.model.UserOrgLink;
 import com.example.taskmanager.repository.ClusterRepository;
 import com.example.taskmanager.repository.DivisionRepository;
 import com.example.taskmanager.repository.StreamRepository;
@@ -21,11 +19,10 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.function.Function;
-import java.util.stream.Collectors;
 
 /**
- * Six linked dictionary selectors of a user's org structure:
- * Управление → Стрим → Кластер → Команда + Роль в команде + Роль в приложении.
+ * Five linked dictionary selectors of one user org link:
+ * Управление → Стрим → Кластер → Команда + Роль в команде.
  */
 public class OrgFields {
 
@@ -34,28 +31,25 @@ public class OrgFields {
     private final ClusterRepository clusters;
     private final TeamRepository teams;
     private final TeamRoleRepository teamRoles;
-    private final AppRoleRepository appRoles;
 
     private final ComboBox<Division> division = new ComboBox<>("Управление");
     private final ComboBox<Stream> stream = new ComboBox<>("Стрим");
     private final ComboBox<Cluster> cluster = new ComboBox<>("Кластер");
     private final ComboBox<Team> team = new ComboBox<>("Команда");
     private final ComboBox<TeamRole> teamRole = new ComboBox<>("Роль в команде");
-    private final ComboBox<AppRole> appRole = new ComboBox<>("Роль в приложении");
 
     private boolean loading;
 
     public OrgFields(DivisionRepository divisions, StreamRepository streams,
                      ClusterRepository clusters, TeamRepository teams,
-                     TeamRoleRepository teamRoles, AppRoleRepository appRoles) {
+                     TeamRoleRepository teamRoles) {
         this.divisions = divisions;
         this.streams = streams;
         this.clusters = clusters;
         this.teams = teams;
         this.teamRoles = teamRoles;
-        this.appRoles = appRoles;
 
-        for (ComboBox<?> box : Arrays.asList(division, stream, cluster, team, teamRole, appRole)) {
+        for (ComboBox<?> box : Arrays.asList(division, stream, cluster, team, teamRole)) {
             box.setWidthFull();
         }
         // Управление и Кластер необязательны и могут быть пустыми.
@@ -63,7 +57,7 @@ public class OrgFields {
         cluster.setRequiredIndicatorVisible(false);
         division.setClearButtonVisible(true);
         cluster.setClearButtonVisible(true);
-        for (ComboBox<?> box : Arrays.asList(stream, team, teamRole, appRole)) {
+        for (ComboBox<?> box : Arrays.asList(stream, team, teamRole)) {
             box.setRequiredIndicatorVisible(true);
         }
 
@@ -85,50 +79,45 @@ public class OrgFields {
     }
 
     public List<Component> getFields() {
-        return Arrays.asList(division, stream, cluster, team, teamRole, appRole);
+        return Arrays.asList(division, stream, cluster, team, teamRole);
     }
 
-    /** Prefills the selectors from a persisted user; missing links stay empty. */
-    public void setUser(AppUser user) {
+    /** Prefills the selectors from a link (or empty for a new one). */
+    public void setLink(UserOrgLink link) {
         loading = true;
         List<Division> allDivisions = sorted(divisions.findAll(), Division::getId);
         division.setItems(allDivisions);
-        Division d = user == null ? null : match(allDivisions, user.getDivision(), Division::getId);
+        Division d = link == null ? null : match(allDivisions, link.getDivision(), Division::getId);
         division.setValue(d);
 
         List<Stream> streamItems = filteredStreams(d);
         stream.setItems(streamItems);
-        Stream s = user == null ? null : match(streamItems, user.getStream(), Stream::getId);
+        Stream s = link == null ? null : match(streamItems, link.getStream(), Stream::getId);
         stream.setValue(s);
 
         List<Cluster> clusterItems = filteredClusters(s);
         cluster.setItems(clusterItems);
-        Cluster c = user == null ? null : match(clusterItems, user.getCluster(), Cluster::getId);
+        Cluster c = link == null ? null : match(clusterItems, link.getCluster(), Cluster::getId);
         cluster.setValue(c);
 
         List<Team> teamItems = filteredTeams(c);
         team.setItems(teamItems);
-        Team t = user == null ? null : match(teamItems, user.getTeam(), Team::getId);
+        Team t = link == null ? null : match(teamItems, link.getTeam(), Team::getId);
         team.setValue(t);
 
         List<TeamRole> roleItems = sorted(teamRoles.findAll(), TeamRole::getId);
         teamRole.setItems(roleItems);
-        teamRole.setValue(user == null ? null : match(roleItems, user.getTeamRole(), TeamRole::getId));
-
-        List<AppRole> appRoleItems = sorted(appRoles.findAll(), AppRole::getId);
-        appRole.setItems(appRoleItems);
-        appRole.setValue(user == null ? null : match(appRoleItems, user.getAppRole(), AppRole::getId));
+        teamRole.setValue(link == null ? null : match(roleItems, link.getTeamRole(), TeamRole::getId));
         loading = false;
     }
 
-    /** Copies the selected dictionary values onto the user. */
-    public void applyTo(AppUser user) {
-        user.setDivision(division.getValue());
-        user.setStream(stream.getValue());
-        user.setCluster(cluster.getValue());
-        user.setTeam(team.getValue());
-        user.setTeamRole(teamRole.getValue());
-        user.setAppRole(appRole.getValue());
+    /** Copies the selected dictionary values onto the link. */
+    public void applyTo(UserOrgLink link) {
+        link.setDivision(division.getValue());
+        link.setStream(stream.getValue());
+        link.setCluster(cluster.getValue());
+        link.setTeam(team.getValue());
+        link.setTeamRole(teamRole.getValue());
     }
 
     /** Returns a validation error text or null when all required values are selected. */
@@ -142,34 +131,17 @@ public class OrgFields {
         if (teamRole.getValue() == null) {
             return "Выберите роль в команде";
         }
-        if (appRole.getValue() == null) {
-            return "Выберите роль в приложении";
-        }
         return null;
     }
 
     public void setReadOnly(boolean readOnly) {
-        for (ComboBox<?> box : Arrays.asList(division, stream, cluster, team, teamRole, appRole)) {
+        for (ComboBox<?> box : Arrays.asList(division, stream, cluster, team, teamRole)) {
             box.setReadOnly(readOnly);
         }
         division.setRequiredIndicatorVisible(false);
         cluster.setRequiredIndicatorVisible(false);
-        for (ComboBox<?> box : Arrays.asList(stream, team, teamRole, appRole)) {
+        for (ComboBox<?> box : Arrays.asList(stream, team, teamRole)) {
             box.setRequiredIndicatorVisible(!readOnly);
-        }
-    }
-
-    /** The application role may be locked (e.g. when an administrator edits their own record). */
-    public void setAppRoleEnabled(boolean enabled) {
-        appRole.setEnabled(enabled);
-    }
-
-    public void setAppRoleDefault(String code) {
-        for (AppRole r : appRole.getListDataView().getItems().collect(Collectors.toList())) {
-            if (r.getCode() != null && r.getCode().equalsIgnoreCase(code)) {
-                appRole.setValue(r);
-                return;
-            }
         }
     }
 
@@ -211,7 +183,6 @@ public class OrgFields {
     private List<Stream> filteredStreams(Division d) {
         List<Stream> result = new ArrayList<>();
         if (d == null || d.getId() == null) {
-            // Управление не выбрано — доступны все стримы справочника.
             result.addAll(streams.findAll());
         } else {
             for (Stream s : streams.findAll()) {
@@ -242,7 +213,6 @@ public class OrgFields {
     private List<Team> filteredTeams(Cluster c) {
         List<Team> result = new ArrayList<>();
         if (c == null || c.getId() == null) {
-            // Кластер не выбран — доступны все команды справочника.
             result.addAll(teams.findAll());
         } else {
             for (Team t : teams.findAll()) {

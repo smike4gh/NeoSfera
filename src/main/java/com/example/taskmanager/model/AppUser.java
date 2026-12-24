@@ -10,8 +10,13 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 import jakarta.persistence.Transient;
+
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "app_users")
@@ -38,31 +43,15 @@ public class AppUser {
     @Column(name = "theme", length = 10)
     private ThemeMode theme = ThemeMode.DARK;
 
-    // ---- Справочники оргструктуры пользователя ----
-
-    @ManyToOne(fetch = FetchType.EAGER)
-    @JoinColumn(name = "division_id")
-    private Division division;
-
-    @ManyToOne(fetch = FetchType.EAGER)
-    @JoinColumn(name = "stream_id")
-    private Stream stream;
-
-    @ManyToOne(fetch = FetchType.EAGER)
-    @JoinColumn(name = "cluster_id")
-    private Cluster cluster;
-
-    @ManyToOne(fetch = FetchType.EAGER)
-    @JoinColumn(name = "team_id")
-    private Team team;
-
-    @ManyToOne(fetch = FetchType.EAGER)
-    @JoinColumn(name = "team_role_id")
-    private TeamRole teamRole;
-
+    /** Роль в приложении (администратор / руководитель / исполнитель). */
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "app_role_id")
     private AppRole appRole;
+
+    /** Связки с оргструктурой: Управление, Стрим, Кластер, Команда, Роль в команде. */
+    @OneToMany(mappedBy = "user", fetch = FetchType.EAGER)
+    @OrderBy("id")
+    private List<UserOrgLink> orgLinks = new ArrayList<>();
 
     public AppUser() {
     }
@@ -146,52 +135,20 @@ public class AppUser {
         this.theme = theme;
     }
 
-    public Division getDivision() {
-        return division;
-    }
-
-    public void setDivision(Division division) {
-        this.division = division;
-    }
-
-    public Stream getStream() {
-        return stream;
-    }
-
-    public void setStream(Stream stream) {
-        this.stream = stream;
-    }
-
-    public Cluster getCluster() {
-        return cluster;
-    }
-
-    public void setCluster(Cluster cluster) {
-        this.cluster = cluster;
-    }
-
-    public Team getTeam() {
-        return team;
-    }
-
-    public void setTeam(Team team) {
-        this.team = team;
-    }
-
-    public TeamRole getTeamRole() {
-        return teamRole;
-    }
-
-    public void setTeamRole(TeamRole teamRole) {
-        this.teamRole = teamRole;
-    }
-
     public AppRole getAppRole() {
         return appRole;
     }
 
     public void setAppRole(AppRole appRole) {
         this.appRole = appRole;
+    }
+
+    public List<UserOrgLink> getOrgLinks() {
+        return orgLinks == null ? new ArrayList<>() : orgLinks;
+    }
+
+    public void setOrgLinks(List<UserOrgLink> orgLinks) {
+        this.orgLinks = orgLinks == null ? new ArrayList<>() : orgLinks;
     }
 
     /** Display name for combo boxes and tables. */

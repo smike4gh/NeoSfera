@@ -1,7 +1,9 @@
 package com.example.taskmanager.views;
 
 import com.example.taskmanager.config.BuildInfo;
+import com.example.taskmanager.model.AppRole;
 import com.example.taskmanager.model.AppUser;
+import com.example.taskmanager.model.UserOrgLink;
 import com.example.taskmanager.repository.AppRoleRepository;
 import com.example.taskmanager.repository.AppUserRepository;
 import com.example.taskmanager.repository.ClusterRepository;
@@ -9,14 +11,17 @@ import com.example.taskmanager.repository.DivisionRepository;
 import com.example.taskmanager.repository.StreamRepository;
 import com.example.taskmanager.repository.TeamRepository;
 import com.example.taskmanager.repository.TeamRoleRepository;
+import com.example.taskmanager.repository.UserOrgLinkRepository;
 import com.example.taskmanager.service.CurrentUserService;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
+import com.vaadin.flow.component.combobox.ComboBox;
 import com.vaadin.flow.component.dialog.Dialog;
 import com.vaadin.flow.component.formlayout.FormLayout;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.html.H2;
+import com.vaadin.flow.component.html.H3;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.orderedlayout.FlexComponent;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
@@ -27,6 +32,12 @@ import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
 import jakarta.annotation.security.RolesAllowed;
 import org.springframework.security.crypto.password.PasswordEncoder;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 @Route("users")
 @PageTitle("Пользователи — Менеджер задач NeoSfera")
@@ -42,13 +53,15 @@ public class UsersView extends BaseView {
     private final TeamRepository teams;
     private final TeamRoleRepository teamRoles;
     private final AppRoleRepository appRoles;
+    private final UserOrgLinkRepository userOrgLinks;
     private final Grid<AppUser> grid = new Grid<>(AppUser.class, false);
 
     public UsersView(AppUserRepository users, PasswordEncoder passwordEncoder,
                      CurrentUserService currentUsers, BuildInfo buildInfo,
                      DivisionRepository divisions, StreamRepository streams,
                      ClusterRepository clusters, TeamRepository teams,
-                     TeamRoleRepository teamRoles, AppRoleRepository appRoles) {
+                     TeamRoleRepository teamRoles, AppRoleRepository appRoles,
+                     UserOrgLinkRepository userOrgLinks) {
         super(currentUsers, buildInfo);
         this.users = users;
         this.passwordEncoder = passwordEncoder;
@@ -59,6 +72,7 @@ public class UsersView extends BaseView {
         this.teams = teams;
         this.teamRoles = teamRoles;
         this.appRoles = appRoles;
+        this.userOrgLinks = userOrgLinks;
 
         add(buildTopBar(UsersView.class));
 
@@ -106,12 +120,20 @@ public class UsersView extends BaseView {
             box.setPadding(false);
             box.setSpacing(false);
             box.setWidthFull();
-            box.add(line("Управление: " + nameOf(u.getDivision())));
-            box.add(line("Стрим: " + nameOf(u.getStream()) + " · Кластер: " + nameOf(u.getCluster())));
-            box.add(line("Команда: " + nameOf(u.getTeam())));
-            box.add(line("Роль в команде: " + nameOf(u.getTeamRole())));
+            List<UserOrgLink> links = u.getOrgLinks();
+            if (links.isEmpty()) {
+                box.add(line("—"));
+            } else {
+                for (UserOrgLink link : links) {
+                    box.add(line("Управление: " + nameOf(link.getDivision())
+                            + " · Стрим: " + nameOf(link.getStream())));
+                    box.add(line("Кластер: " + nameOf(link.getCluster())
+                            + " · Команда: " + nameOf(link.getTeam())));
+                    box.add(line("Роль в команде: " + nameOf(link.getTeamRole())));
+                }
+            }
             return box;
-        }).setHeader("Оргструктура").setFlexGrow(3);
+        }).setHeader("Оргструктура (связки)").setFlexGrow(3);
 
         grid.addComponentColumn(u -> {
             Button edit = new Button("Изменить");
@@ -137,7 +159,7 @@ public class UsersView extends BaseView {
 
     private void openEditor(AppUser existing) {
         Dialog dialog = new Dialog();
-        dialog.setWidth("680px");
+        dialog.setWidth("min(1250px, 95vw)");
         dialog.setHeaderTitle(existing == null ? "Новый пользователь" : "Профиль: " + existing.getUsername());
 
         TextField fullName = new TextField("ФИО");
@@ -149,25 +171,66 @@ public class UsersView extends BaseView {
         PasswordField password = new PasswordField(existing == null ? "Пароль" : "Новый пароль (необязательно)");
         password.setHelperText(existing == null ? "Минимум 6 символов" : "Оставьте пустым, чтобы не менять");
 
-        OrgFields org = new OrgFields(divisions, streams, clusters, teams, teamRoles, appRoles);
+        ComboBox<AppRole> appRole = new ComboBox<>("Роль в приложении");
+        appRole.setRequiredIndicatorVisible(true);
+        appRole.setWidthFull();
+        List<AppRole> roleItems = new ArrayList<>(appRoles.findAll());
+        roleItems.sort(Comparator.comparing(AppRole::getId));
+        appRole.setItems(roleItems);
+
+        List<UserOrgLink> links = new ArrayList<>();
+        Set<Long> removedLinkIds = new HashSet<>();
         boolean self = false;
         if (existing != null) {
             fullName.setValue(existing.getFullName() == null ? "" : existing.getFullName());
             email.setValue(existing.getEmail() == null ? "" : existing.getEmail());
             username.setValue(existing.getUsername());
-            org.setUser(existing);
+            appRole.setValue(findRole(roleItems, existing.getAppRole()));
+            links.addAll(userOrgLinks.findByUserIdOrderByIdAsc(existing.getId()));
 
             AppUser me = currentUsers.get();
             self = me != null && me.getId().equals(existing.getId());
             if (self) {
                 username.setEnabled(false);
-                org.setAppRoleEnabled(false);
+                appRole.setEnabled(false);
                 password.setLabel("Сменить свой пароль (необязательно)");
             }
         } else {
-            org.setUser(null);
-            org.setAppRoleDefault("EXECUTOR");
+            appRole.setValue(findRoleCode(roleItems, "EXECUTOR"));
         }
+
+        Grid<UserOrgLink> linksGrid = new Grid<>(UserOrgLink.class, false);
+        linksGrid.setHeight("230px");
+        linksGrid.addColumn(l -> nameOf(l.getDivision())).setHeader("Управление").setAutoWidth(true);
+        linksGrid.addColumn(l -> nameOf(l.getStream())).setHeader("Стрим").setAutoWidth(true);
+        linksGrid.addColumn(l -> nameOf(l.getCluster())).setHeader("Кластер").setAutoWidth(true);
+        linksGrid.addColumn(l -> nameOf(l.getTeam())).setHeader("Команда").setAutoWidth(true);
+        linksGrid.addColumn(l -> nameOf(l.getTeamRole())).setHeader("Роль в команде").setAutoWidth(true);
+        Runnable refreshLinks = () -> linksGrid.setItems(new ArrayList<>(links));
+
+        linksGrid.addComponentColumn(link -> {
+            Button editLink = new Button("Изменить");
+            editLink.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_SMALL);
+            editLink.addClickListener(ev -> openLinkEditor(link, links, refreshLinks));
+            Button removeLink = new Button("Удалить");
+            removeLink.addThemeVariants(ButtonVariant.LUMO_ERROR, ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_SMALL);
+            removeLink.addClickListener(ev -> {
+                if (link.getId() != null) {
+                    removedLinkIds.add(link.getId());
+                }
+                links.remove(link);
+                refreshLinks.run();
+            });
+            return new HorizontalLayout(editLink, removeLink);
+        }).setHeader("").setAutoWidth(true);
+
+        Button addLink = new Button("Добавить связку");
+        addLink.addClickListener(ev -> openLinkEditor(null, links, refreshLinks));
+        HorizontalLayout linksHeader = new HorizontalLayout(new H3("Связки оргструктуры"), addLink);
+        linksHeader.setWidthFull();
+        linksHeader.setAlignItems(FlexComponent.Alignment.CENTER);
+        linksHeader.setJustifyContentMode(FlexComponent.JustifyContentMode.BETWEEN);
+        refreshLinks.run();
 
         Span error = new Span();
         error.getStyle().set("color", "#c62828");
@@ -177,6 +240,7 @@ public class UsersView extends BaseView {
         save.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
         Button cancel = new Button("Отмена", e -> dialog.close());
 
+        boolean editingSelf = self;
         save.addClickListener(e -> {
             String fn = fullName.getValue() == null ? "" : fullName.getValue().trim();
             String em = email.getValue() == null ? "" : email.getValue().trim();
@@ -196,8 +260,10 @@ public class UsersView extends BaseView {
                 problem = "Пароль должен содержать минимум 6 символов";
             } else if (!pw.isEmpty() && pw.length() < 6) {
                 problem = "Пароль должен содержать минимум 6 символов";
-            } else {
-                problem = org.validate();
+            } else if (!editingSelf && appRole.getValue() == null) {
+                problem = "Выберите роль в приложении";
+            } else if (links.isEmpty()) {
+                problem = "Добавьте хотя бы одну связку оргструктуры (Управление, Стрим, Кластер, Команда, Роль в команде)";
             }
 
             if (problem != null) {
@@ -210,11 +276,22 @@ public class UsersView extends BaseView {
             target.setFullName(fn);
             target.setEmail(em);
             target.setUsername(un);
-            org.applyTo(target);
+            if (!editingSelf && appRole.getValue() != null) {
+                target.setAppRole(appRole.getValue());
+            }
             if (!pw.isEmpty()) {
                 target.setPassword(passwordEncoder.encode(pw));
             }
-            users.save(target);
+            target = users.save(target);
+            for (Long rid : removedLinkIds) {
+                if (rid != null) {
+                    userOrgLinks.deleteById(rid);
+                }
+            }
+            for (UserOrgLink link : links) {
+                link.setUser(target);
+                userOrgLinks.save(link);
+            }
             dialog.close();
             refresh();
         });
@@ -222,12 +299,74 @@ public class UsersView extends BaseView {
         FormLayout form = new FormLayout();
         form.setResponsiveSteps(new FormLayout.ResponsiveStep("0", 1),
                 new FormLayout.ResponsiveStep("520px", 2));
-        form.add(fullName, email, username, password);
-        for (Component field : org.getFields()) {
+        form.add(fullName, email, username, password, appRole);
+        form.add(error);
+        dialog.add(form, linksHeader, linksGrid, new HorizontalLayout(save, cancel));
+        dialog.open();
+    }
+
+    private void openLinkEditor(UserOrgLink link, List<UserOrgLink> links, Runnable onChanged) {
+        Dialog dialog = new Dialog();
+        dialog.setWidth("700px");
+        dialog.setHeaderTitle(link == null ? "Новая связка" : "Связка оргструктуры");
+
+        OrgFields fields = new OrgFields(divisions, streams, clusters, teams, teamRoles);
+        fields.setLink(link);
+
+        Span error = new Span();
+        error.getStyle().set("color", "#c62828");
+        error.setVisible(false);
+
+        Button save = new Button("Сохранить");
+        save.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+        Button cancel = new Button("Отмена", e -> dialog.close());
+        save.addClickListener(e -> {
+            String problem = fields.validate();
+            if (problem != null) {
+                error.setText(problem);
+                error.setVisible(true);
+                return;
+            }
+            if (link == null) {
+                UserOrgLink created = new UserOrgLink();
+                fields.applyTo(created);
+                links.add(created);
+            } else {
+                fields.applyTo(link);
+            }
+            dialog.close();
+            onChanged.run();
+        });
+
+        FormLayout form = new FormLayout();
+        form.setResponsiveSteps(new FormLayout.ResponsiveStep("0", 1),
+                new FormLayout.ResponsiveStep("520px", 2));
+        for (Component field : fields.getFields()) {
             form.add(field);
         }
         form.add(error);
         dialog.add(form, new HorizontalLayout(save, cancel));
         dialog.open();
+    }
+
+    private static AppRole findRole(List<AppRole> roles, AppRole target) {
+        if (target == null || target.getId() == null) {
+            return null;
+        }
+        for (AppRole r : roles) {
+            if (target.getId().equals(r.getId())) {
+                return r;
+            }
+        }
+        return null;
+    }
+
+    private static AppRole findRoleCode(List<AppRole> roles, String code) {
+        for (AppRole r : roles) {
+            if (r.getCode() != null && r.getCode().equalsIgnoreCase(code)) {
+                return r;
+            }
+        }
+        return null;
     }
 }
