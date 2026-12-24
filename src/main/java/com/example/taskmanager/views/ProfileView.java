@@ -1,5 +1,6 @@
 package com.example.taskmanager.views;
 
+import com.example.taskmanager.config.BuildInfo;
 import com.example.taskmanager.model.AppUser;
 import com.example.taskmanager.model.Role;
 import com.example.taskmanager.repository.AppUserRepository;
@@ -39,8 +40,8 @@ public class ProfileView extends BaseView {
     private final Span passwordMessage = new Span();
 
     public ProfileView(AppUserRepository users, PasswordEncoder passwordEncoder,
-                       CurrentUserService currentUsers) {
-        super(currentUsers);
+                       CurrentUserService currentUsers, BuildInfo buildInfo) {
+        super(currentUsers, buildInfo);
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.currentUsers = currentUsers;

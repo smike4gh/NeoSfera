@@ -1,5 +1,6 @@
 package com.example.taskmanager.views;
 
+import com.example.taskmanager.config.BuildInfo;
 import com.example.taskmanager.model.AppUser;
 import com.example.taskmanager.model.ThemeMode;
 import com.example.taskmanager.service.CurrentUserService;
@@ -8,6 +9,7 @@ import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.AttachEvent;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
+import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.icon.Icon;
 import com.vaadin.flow.component.icon.VaadinIcon;
@@ -25,9 +27,13 @@ import org.springframework.security.web.authentication.logout.SecurityContextLog
 public abstract class BaseView extends VerticalLayout {
 
     private final CurrentUserService baseUsers;
+    private final String appVersion;
+    private final String buildDate;
 
-    protected BaseView(CurrentUserService baseUsers) {
+    protected BaseView(CurrentUserService baseUsers, BuildInfo buildInfo) {
         this.baseUsers = baseUsers;
+        this.appVersion = buildInfo == null || buildInfo.getVersion() == null ? "" : buildInfo.getVersion();
+        this.buildDate = buildInfo == null || buildInfo.getBuildDate() == null ? "" : buildInfo.getBuildDate();
         setSizeFull();
         setPadding(true);
         setSpacing(true);
@@ -73,12 +79,23 @@ public abstract class BaseView extends VerticalLayout {
                 .set("text-align", "center")
                 .set("color", "var(--lumo-body-text-color)");
 
-        HorizontalLayout brandRow = new HorizontalLayout(brand);
-        brandRow.setWidthFull();
-        brandRow.setJustifyContentMode(FlexComponent.JustifyContentMode.CENTER);
-        brandRow.setAlignItems(FlexComponent.Alignment.CENTER);
-        brandRow.setPadding(false);
-        brandRow.setSpacing(false);
+        Span version = new Span("v" + (appVersion.isBlank() ? "dev" : appVersion));
+        version.getStyle()
+                .set("font-size", "12px")
+                .set("font-weight", "600")
+                .set("letter-spacing", "0.3px")
+                .set("color", "var(--lumo-secondary-text-color)")
+                .set("white-space", "nowrap");
+        if (!buildDate.isBlank()) {
+            version.getElement().setAttribute("title", "Сборка от " + buildDate);
+        }
+        Span brandSpacer = new Span();
+        Div brandRow = new Div(version, brand, brandSpacer);
+        brandRow.getStyle()
+                .set("display", "grid")
+                .set("grid-template-columns", "1fr auto 1fr")
+                .set("align-items", "center")
+                .set("width", "100%");
 
         Tab tasksTab = new Tab("Задачи");
         Tab usersTab = new Tab("Пользователи");

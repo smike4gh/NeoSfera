@@ -1,5 +1,6 @@
 package com.example.taskmanager.views;
 
+import com.example.taskmanager.config.BuildInfo;
 import com.example.taskmanager.model.AppUser;
 import com.example.taskmanager.model.Priority;
 import com.example.taskmanager.model.Task;
@@ -65,8 +66,8 @@ public class MainView extends BaseView {
     private final Set<Long> collapsedIds = new HashSet<>();
     private final Set<Long> parentIdsInView = new HashSet<>();
 
-    public MainView(TaskService service, CurrentUserService currentUsers) {
-        super(currentUsers);
+    public MainView(TaskService service, CurrentUserService currentUsers, BuildInfo buildInfo) {
+        super(currentUsers, buildInfo);
         this.service = service;
         this.currentUsers = currentUsers;
         AppUser user = currentUsers.get();

@@ -1,5 +1,6 @@
 package com.example.taskmanager.views;
 
+import com.example.taskmanager.config.BuildInfo;
 import com.example.taskmanager.model.AppUser;
 import com.example.taskmanager.model.Role;
 import com.example.taskmanager.repository.AppUserRepository;
@@ -31,8 +32,9 @@ public class UsersView extends BaseView {
     private final CurrentUserService currentUsers;
     private final Grid<AppUser> grid = new Grid<>(AppUser.class, false);
 
-    public UsersView(AppUserRepository users, PasswordEncoder passwordEncoder, CurrentUserService currentUsers) {
-        super(currentUsers);
+    public UsersView(AppUserRepository users, PasswordEncoder passwordEncoder,
+                     CurrentUserService currentUsers, BuildInfo buildInfo) {
+        super(currentUsers, buildInfo);
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.currentUsers = currentUsers;
