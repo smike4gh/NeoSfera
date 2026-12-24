@@ -37,17 +37,34 @@ public class OrgFields {
     private final ComboBox<Cluster> cluster = new ComboBox<>("Кластер");
     private final ComboBox<Team> team = new ComboBox<>("Команда");
     private final ComboBox<TeamRole> teamRole = new ComboBox<>("Роль в команде");
+    private final List<Division> allowedDivisions;
+    private final List<Stream> allowedStreams;
+    private final List<Cluster> allowedClusters;
+    private final List<Team> allowedTeams;
 
     private boolean loading;
 
     public OrgFields(DivisionRepository divisions, StreamRepository streams,
                      ClusterRepository clusters, TeamRepository teams,
                      TeamRoleRepository teamRoles) {
+        this(divisions, streams, clusters, teams, teamRoles, null, null, null, null);
+    }
+
+    /** Overload with allowed dictionary subsets (null = no restriction, empty = none allowed). */
+    public OrgFields(DivisionRepository divisions, StreamRepository streams,
+                     ClusterRepository clusters, TeamRepository teams,
+                     TeamRoleRepository teamRoles, List<Division> allowedDivisions,
+                     List<Stream> allowedStreams, List<Cluster> allowedClusters,
+                     List<Team> allowedTeams) {
         this.divisions = divisions;
         this.streams = streams;
         this.clusters = clusters;
         this.teams = teams;
         this.teamRoles = teamRoles;
+        this.allowedDivisions = allowedDivisions;
+        this.allowedStreams = allowedStreams;
+        this.allowedClusters = allowedClusters;
+        this.allowedTeams = allowedTeams;
 
         for (ComboBox<?> box : Arrays.asList(division, stream, cluster, team, teamRole)) {
             box.setWidthFull();
@@ -85,7 +102,7 @@ public class OrgFields {
     /** Prefills the selectors from a link (or empty for a new one). */
     public void setLink(UserOrgLink link) {
         loading = true;
-        List<Division> allDivisions = sorted(divisions.findAll(), Division::getId);
+        List<Division> allDivisions = allDivisions();
         division.setItems(allDivisions);
         Division d = link == null ? null : match(allDivisions, link.getDivision(), Division::getId);
         division.setValue(d);
@@ -180,12 +197,40 @@ public class OrgFields {
         loading = false;
     }
 
+    private List<Division> allDivisions() {
+        if (allowedDivisions != null) {
+            return sorted(allowedDivisions, Division::getId);
+        }
+        return sorted(divisions.findAll(), Division::getId);
+    }
+
+    private List<Stream> allStreams() {
+        if (allowedStreams != null) {
+            return sorted(allowedStreams, Stream::getId);
+        }
+        return sorted(streams.findAll(), Stream::getId);
+    }
+
+    private List<Cluster> allClusters() {
+        if (allowedClusters != null) {
+            return sorted(allowedClusters, Cluster::getId);
+        }
+        return sorted(clusters.findAll(), Cluster::getId);
+    }
+
+    private List<Team> allTeams() {
+        if (allowedTeams != null) {
+            return sorted(allowedTeams, Team::getId);
+        }
+        return sorted(teams.findAll(), Team::getId);
+    }
+
     private List<Stream> filteredStreams(Division d) {
         List<Stream> result = new ArrayList<>();
         if (d == null || d.getId() == null) {
-            result.addAll(streams.findAll());
+            result.addAll(allStreams());
         } else {
-            for (Stream s : streams.findAll()) {
+            for (Stream s : allStreams()) {
                 if (s.getDivision() == null || d.getId().equals(s.getDivision().getId())) {
                     result.add(s);
                 }
@@ -198,9 +243,9 @@ public class OrgFields {
     private List<Cluster> filteredClusters(Stream s) {
         List<Cluster> result = new ArrayList<>();
         if (s == null || s.getId() == null) {
-            result.addAll(clusters.findAll());
+            result.addAll(allClusters());
         } else {
-            for (Cluster c : clusters.findAll()) {
+            for (Cluster c : allClusters()) {
                 if (c.getStream() == null || s.getId().equals(c.getStream().getId())) {
                     result.add(c);
                 }
@@ -213,9 +258,9 @@ public class OrgFields {
     private List<Team> filteredTeams(Cluster c) {
         List<Team> result = new ArrayList<>();
         if (c == null || c.getId() == null) {
-            result.addAll(teams.findAll());
+            result.addAll(allTeams());
         } else {
-            for (Team t : teams.findAll()) {
+            for (Team t : allTeams()) {
                 if (t.getCluster() == null || c.getId().equals(t.getCluster().getId())) {
                     result.add(t);
                 }

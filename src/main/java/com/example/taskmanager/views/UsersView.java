@@ -3,6 +3,7 @@ package com.example.taskmanager.views;
 import com.example.taskmanager.config.BuildInfo;
 import com.example.taskmanager.model.AppRole;
 import com.example.taskmanager.model.AppUser;
+import com.example.taskmanager.model.Role;
 import com.example.taskmanager.model.UserOrgLink;
 import com.example.taskmanager.repository.AppRoleRepository;
 import com.example.taskmanager.repository.AppUserRepository;
@@ -14,6 +15,7 @@ import com.example.taskmanager.repository.TeamRoleRepository;
 import com.example.taskmanager.repository.UserOrgLinkRepository;
 import com.example.taskmanager.service.CurrentUserService;
 import com.example.taskmanager.service.NotificationHub;
+import com.example.taskmanager.service.UserScopeService;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
@@ -42,7 +44,7 @@ import java.util.Set;
 
 @Route("users")
 @PageTitle("Пользователи — Менеджер задач NeoSfera")
-@RolesAllowed("ADMIN")
+@RolesAllowed({"ADMIN", "MANAGER"})
 public class UsersView extends BaseView {
 
     private final AppUserRepository users;
@@ -55,6 +57,7 @@ public class UsersView extends BaseView {
     private final TeamRoleRepository teamRoles;
     private final AppRoleRepository appRoles;
     private final UserOrgLinkRepository userOrgLinks;
+    private final UserScopeService userScope;
     private final Grid<AppUser> grid = new Grid<>(AppUser.class, false);
 
     public UsersView(AppUserRepository users, PasswordEncoder passwordEncoder,
@@ -62,7 +65,8 @@ public class UsersView extends BaseView {
                      DivisionRepository divisions, StreamRepository streams,
                      ClusterRepository clusters, TeamRepository teams,
                      TeamRoleRepository teamRoles, AppRoleRepository appRoles,
-                     UserOrgLinkRepository userOrgLinks, NotificationHub notificationHub) {
+                     UserOrgLinkRepository userOrgLinks, NotificationHub notificationHub,
+                     UserScopeService userScope) {
         super(currentUsers, buildInfo, notificationHub);
         this.users = users;
         this.passwordEncoder = passwordEncoder;
@@ -74,6 +78,7 @@ public class UsersView extends BaseView {
         this.teamRoles = teamRoles;
         this.appRoles = appRoles;
         this.userOrgLinks = userOrgLinks;
+        this.userScope = userScope;
 
         add(buildTopBar(UsersView.class));
 
@@ -137,6 +142,9 @@ public class UsersView extends BaseView {
         }).setHeader("Оргструктура (связки)").setFlexGrow(3);
 
         grid.addComponentColumn(u -> {
+            if (!userScope.canManageUser(currentUsers.get(), u)) {
+                return new Span("—");
+            }
             Button edit = new Button("Изменить");
             edit.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_SMALL);
             edit.addClickListener(e -> openEditor(u));
@@ -155,10 +163,18 @@ public class UsersView extends BaseView {
     }
 
     private void refresh() {
-        grid.setItems(users.findAll());
+        grid.setItems(userScope.visibleUsers(currentUsers.get()));
     }
 
     private void openEditor(AppUser existing) {
+        AppUser actor = currentUsers.get();
+        if (actor == null || !userScope.canCreateUser(actor)) {
+            return;
+        }
+        boolean adminActor = actor.getRole() == Role.ADMIN;
+        if (existing != null && !userScope.canManageUser(actor, existing)) {
+            return;
+        }
         Dialog dialog = new Dialog();
         dialog.setWidth("min(1250px, 95vw)");
         dialog.setHeaderTitle(existing == null ? "Новый пользователь" : "Профиль: " + existing.getUsername());
@@ -177,17 +193,38 @@ public class UsersView extends BaseView {
         appRole.setWidthFull();
         List<AppRole> roleItems = new ArrayList<>(appRoles.findAll());
         roleItems.sort(Comparator.comparing(AppRole::getId));
+        if (!adminActor) {
+            List<AppRole> onlyExecutor = new ArrayList<>();
+            for (AppRole r : roleItems) {
+                if (r.getCode() != null && "EXECUTOR".equalsIgnoreCase(r.getCode().trim())) {
+                    onlyExecutor.add(r);
+                }
+            }
+            roleItems = onlyExecutor;
+        }
         appRole.setItems(roleItems);
 
         List<UserOrgLink> links = new ArrayList<>();
         Set<Long> removedLinkIds = new HashSet<>();
         boolean self = false;
+        int preservedLinkCount = 0;
         if (existing != null) {
             fullName.setValue(existing.getFullName() == null ? "" : existing.getFullName());
             email.setValue(existing.getEmail() == null ? "" : existing.getEmail());
             username.setValue(existing.getUsername());
             appRole.setValue(findRole(roleItems, existing.getAppRole()));
-            links.addAll(userOrgLinks.findByUserIdOrderByIdAsc(existing.getId()));
+            List<UserOrgLink> allLinks = userOrgLinks.findByUserIdOrderByIdAsc(existing.getId());
+            if (adminActor) {
+                links.addAll(allLinks);
+            } else {
+                for (UserOrgLink l : allLinks) {
+                    if (userScope.linkWithinScope(actor, l)) {
+                        links.add(l);
+                    } else {
+                        preservedLinkCount++;
+                    }
+                }
+            }
 
             AppUser me = currentUsers.get();
             self = me != null && me.getId().equals(existing.getId());
@@ -196,9 +233,17 @@ public class UsersView extends BaseView {
                 appRole.setEnabled(false);
                 password.setLabel("Сменить свой пароль (необязательно)");
             }
+            if (!adminActor) {
+                username.setEnabled(false);
+                appRole.setEnabled(false);
+            }
         } else {
             appRole.setValue(findRoleCode(roleItems, "EXECUTOR"));
+            if (!adminActor) {
+                appRole.setEnabled(false);
+            }
         }
+        final int preservedExistingLinks = preservedLinkCount;
 
         Grid<UserOrgLink> linksGrid = new Grid<>(UserOrgLink.class, false);
         linksGrid.setHeight("230px");
@@ -231,6 +276,11 @@ public class UsersView extends BaseView {
         linksHeader.setWidthFull();
         linksHeader.setAlignItems(FlexComponent.Alignment.CENTER);
         linksHeader.setJustifyContentMode(FlexComponent.JustifyContentMode.BETWEEN);
+        Span scopeHint = new Span();
+        if (!adminActor) {
+            scopeHint.setText("Доступны только связки в рамках ваших назначенных управлений, стримов, кластеров и команд");
+            scopeHint.getStyle().set("font-size", "12px").set("color", "var(--lumo-secondary-text-color)");
+        }
         refreshLinks.run();
 
         Span error = new Span();
@@ -263,7 +313,7 @@ public class UsersView extends BaseView {
                 problem = "Пароль должен содержать минимум 6 символов";
             } else if (!editingSelf && appRole.getValue() == null) {
                 problem = "Выберите роль в приложении";
-            } else if (links.isEmpty()) {
+            } else if (links.isEmpty() && preservedExistingLinks == 0) {
                 problem = "Добавьте хотя бы одну связку оргструктуры (Управление, Стрим, Кластер, Команда, Роль в команде)";
             }
 
@@ -273,11 +323,35 @@ public class UsersView extends BaseView {
                 return;
             }
 
+            if (existing != null && !userScope.canManageUser(actor, existing)) {
+                error.setText("Недостаточно прав для изменения этого пользователя");
+                error.setVisible(true);
+                return;
+            }
+            if (existing == null && !userScope.canCreateUser(actor)) {
+                error.setText("Недостаточно прав для добавления пользователя");
+                error.setVisible(true);
+                return;
+            }
+            if (!adminActor) {
+                for (UserOrgLink l : links) {
+                    if (!userScope.linkWithinScope(actor, l)) {
+                        error.setText("Можно назначать только связки в рамках ваших управлений, стримов, кластеров и команд");
+                        error.setVisible(true);
+                        return;
+                    }
+                }
+            }
             AppUser target = existing == null ? new AppUser() : existing;
             target.setFullName(fn);
             target.setEmail(em);
-            target.setUsername(un);
-            if (!editingSelf && appRole.getValue() != null) {
+            if (adminActor) {
+                target.setUsername(un);
+                if (!editingSelf && appRole.getValue() != null) {
+                    target.setAppRole(appRole.getValue());
+                }
+            } else if (existing == null) {
+                target.setUsername(un);
                 target.setAppRole(appRole.getValue());
             }
             if (!pw.isEmpty()) {
@@ -302,16 +376,22 @@ public class UsersView extends BaseView {
                 new FormLayout.ResponsiveStep("520px", 2));
         form.add(fullName, email, username, password, appRole);
         form.add(error);
-        dialog.add(form, linksHeader, linksGrid, new HorizontalLayout(save, cancel));
+        dialog.add(form, linksHeader, scopeHint, linksGrid, new HorizontalLayout(save, cancel));
         dialog.open();
     }
 
     private void openLinkEditor(UserOrgLink link, List<UserOrgLink> links, Runnable onChanged) {
+        AppUser actor = currentUsers.get();
+        boolean adminActor = actor != null && actor.getRole() == Role.ADMIN;
         Dialog dialog = new Dialog();
         dialog.setWidth("700px");
         dialog.setHeaderTitle(link == null ? "Новая связка" : "Связка оргструктуры");
 
-        OrgFields fields = new OrgFields(divisions, streams, clusters, teams, teamRoles);
+        OrgFields fields = new OrgFields(divisions, streams, clusters, teams, teamRoles,
+                adminActor ? null : userScope.allowedDivisions(actor),
+                adminActor ? null : userScope.allowedStreams(actor),
+                adminActor ? null : userScope.allowedClusters(actor),
+                adminActor ? null : userScope.allowedTeams(actor));
         fields.setLink(link);
 
         Span error = new Span();
@@ -328,12 +408,17 @@ public class UsersView extends BaseView {
                 error.setVisible(true);
                 return;
             }
+            UserOrgLink candidate = new UserOrgLink();
+            fields.applyTo(candidate);
+            if (actor == null || (!adminActor && !userScope.linkWithinScope(actor, candidate))) {
+                error.setText("Связка вне ваших назначенных управлений, стримов, кластеров и команд");
+                error.setVisible(true);
+                return;
+            }
             if (link == null) {
-                UserOrgLink created = new UserOrgLink();
-                fields.applyTo(created);
-                links.add(created);
+                links.add(candidate);
             } else {
-                fields.applyTo(link);
+                link.copyFrom(candidate);
             }
             dialog.close();
             onChanged.run();

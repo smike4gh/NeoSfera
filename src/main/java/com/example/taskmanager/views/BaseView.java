@@ -113,6 +113,12 @@ public abstract class BaseView extends VerticalLayout {
                 .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
     }
 
+    protected boolean isManager() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        return auth != null && auth.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_MANAGER".equals(a.getAuthority()));
+    }
+
     protected Component buildTopBar(Class<?> activeView) {
         Span brand = new Span("Менеджер задач NeoSfera");
         brand.getStyle()
@@ -147,11 +153,11 @@ public abstract class BaseView extends VerticalLayout {
 
         Tabs tabs = new Tabs();
         tabs.add(tasksTab);
-        if (isAdmin()) {
+        if (isAdmin() || isManager()) {
             tabs.add(usersTab);
         }
         tabs.add(profileTab);
-        if (isAdmin() && activeView == UsersView.class) {
+        if ((isAdmin() || isManager()) && activeView == UsersView.class) {
             tabs.setSelectedTab(usersTab);
         } else if (activeView == ProfileView.class) {
             tabs.setSelectedTab(profileTab);

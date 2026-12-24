@@ -230,6 +230,7 @@ public class DataInitializer implements CommandLineRunner {
 
         AppUser manager = ensureUser("manager", MANAGER_PASSWORD, Role.MANAGER,
                 "Петров Пётр Петрович", "manager@neosfera.ru", STREAM_KIB);
+        ensureManagerDemoScopeLink(manager);
         AppUser executor1 = ensureUser("executor1", EXECUTOR_PASSWORD, Role.EXECUTOR,
                 "Иванов Иван Иванович", "executor1@neosfera.ru", STREAM_KIB);
         AppUser executor2 = ensureUser("executor2", EXECUTOR_PASSWORD, Role.EXECUTOR,
@@ -860,6 +861,35 @@ public class DataInitializer implements CommandLineRunner {
                     .min(Comparator.comparing(AppRole::getId)).orElse(null);
         }
         return appRole;
+    }
+
+    /**
+     * Demo scope for the MANAGER user: alongside the management team link, add the
+     * «ВРКО КИБ» team link (same stream/cluster as executor1) so scoped user management
+     * has visible subordinate users out of the box. Idempotent.
+     */
+    private void ensureManagerDemoScopeLink(AppUser manager) {
+        if (manager == null || manager.getId() == null) {
+            return;
+        }
+        Stream kib = streamRepository.findByName(STREAM_KIB).orElse(null);
+        Cluster broker = clusterRepository.findByName(CLUSTER_BROKER).orElse(null);
+        Team team = teamRepository.findByName("ВРКО КИБ прикладное сопровождение").orElse(null);
+        TeamRole leader = teamRoleRepository.findByName("Лидер команды").orElse(null);
+        if (kib == null || team == null || leader == null) {
+            return;
+        }
+        for (UserOrgLink link : orgLinkRepository.findByUserIdOrderByIdAsc(manager.getId())) {
+            Long streamId = link.getStream() == null ? null : link.getStream().getId();
+            Long teamId = link.getTeam() == null ? null : link.getTeam().getId();
+            Long clusterId = link.getCluster() == null ? null : link.getCluster().getId();
+            if (kib.getId().equals(streamId) && team.getId().equals(teamId)
+                    && (broker == null || broker.getId().equals(clusterId))) {
+                return;
+            }
+        }
+        orgLinkRepository.save(new UserOrgLink(manager, null, kib, broker, team, leader));
+        log.info("Руководителю '{}' добавлена связка для команды '{}'", manager.getUsername(), team.getName());
     }
 
     /** Creates the first org link for a seeded/demo user if they have none yet. */
