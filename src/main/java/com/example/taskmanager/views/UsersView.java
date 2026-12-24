@@ -13,6 +13,7 @@ import com.example.taskmanager.repository.TeamRepository;
 import com.example.taskmanager.repository.TeamRoleRepository;
 import com.example.taskmanager.repository.UserOrgLinkRepository;
 import com.example.taskmanager.service.CurrentUserService;
+import com.example.taskmanager.service.NotificationHub;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
@@ -61,8 +62,8 @@ public class UsersView extends BaseView {
                      DivisionRepository divisions, StreamRepository streams,
                      ClusterRepository clusters, TeamRepository teams,
                      TeamRoleRepository teamRoles, AppRoleRepository appRoles,
-                     UserOrgLinkRepository userOrgLinks) {
-        super(currentUsers, buildInfo);
+                     UserOrgLinkRepository userOrgLinks, NotificationHub notificationHub) {
+        super(currentUsers, buildInfo, notificationHub);
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.currentUsers = currentUsers;

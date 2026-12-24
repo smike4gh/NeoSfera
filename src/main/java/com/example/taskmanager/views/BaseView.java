@@ -4,9 +4,11 @@ import com.example.taskmanager.config.BuildInfo;
 import com.example.taskmanager.model.AppUser;
 import com.example.taskmanager.model.ThemeMode;
 import com.example.taskmanager.service.CurrentUserService;
-import com.vaadin.flow.component.Component;
-import com.vaadin.flow.component.UI;
+import com.example.taskmanager.service.NotificationHub;
 import com.vaadin.flow.component.AttachEvent;
+import com.vaadin.flow.component.Component;
+import com.vaadin.flow.component.DetachEvent;
+import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.html.Div;
@@ -27,11 +29,14 @@ import org.springframework.security.web.authentication.logout.SecurityContextLog
 public abstract class BaseView extends VerticalLayout {
 
     private final CurrentUserService baseUsers;
+    private final NotificationHub notificationHub;
     private final String appVersion;
     private final String buildDate;
+    private Long attachedUserId;
 
-    protected BaseView(CurrentUserService baseUsers, BuildInfo buildInfo) {
+    protected BaseView(CurrentUserService baseUsers, BuildInfo buildInfo, NotificationHub notificationHub) {
         this.baseUsers = baseUsers;
+        this.notificationHub = notificationHub;
         this.appVersion = buildInfo == null || buildInfo.getVersion() == null ? "" : buildInfo.getVersion();
         this.buildDate = buildInfo == null || buildInfo.getBuildDate() == null ? "" : buildInfo.getBuildDate();
         setSizeFull();
@@ -44,6 +49,45 @@ public abstract class BaseView extends VerticalLayout {
     protected void onAttach(AttachEvent attachEvent) {
         super.onAttach(attachEvent);
         applySavedTheme(attachEvent.getUI());
+        installNotificationScript(attachEvent.getUI());
+        AppUser me = baseUsers == null ? null : baseUsers.get();
+        attachedUserId = me == null ? null : me.getId();
+        if (notificationHub != null && attachedUserId != null) {
+            notificationHub.register(attachedUserId, attachEvent.getUI(), this);
+        }
+    }
+
+    @Override
+    protected void onDetach(DetachEvent detachEvent) {
+        if (notificationHub != null) {
+            notificationHub.unregister(attachedUserId, this);
+        }
+        attachedUserId = null;
+        super.onDetach(detachEvent);
+    }
+
+    /** Installs client-side helpers for browser notifications (Notification API). */
+    private void installNotificationScript(UI ui) {
+        if (ui == null) {
+            return;
+        }
+        ui.getPage().executeJs(
+                "window.showTaskNotification = function(title, body) {"
+                        + "  if (!('Notification' in window)) return;"
+                        + "  if (Notification.permission === 'granted') {"
+                        + "    try {"
+                        + "      var n = new Notification(title, {body: body});"
+                        + "      n.onclick = function() { window.focus(); n.close(); };"
+                        + "    } catch (e) { console.log('Notification error', e); }"
+                        + "  }"
+                        + "};"
+                        + "window.enableBrowserNotifications = function() {"
+                        + "  if (!('Notification' in window)) { alert('Браузер не поддерживает уведомления'); return; }"
+                        + "  if (Notification.permission === 'granted') { alert('Уведомления уже включены'); return; }"
+                        + "  if (Notification.permission === 'denied') { alert('Уведомления запрещены в настройках браузера'); return; }"
+                        + "  Notification.requestPermission();"
+                        + "};"
+        );
     }
 
     /** Applies the colour scheme stored on the signed-in user (DARK when unknown). */
@@ -134,6 +178,16 @@ public abstract class BaseView extends VerticalLayout {
         Span user = new Span("Вы: " + currentUsername());
         user.getStyle().set("color", "var(--lumo-secondary-text-color)");
 
+        Button notifications = new Button();
+        notifications.setIcon(new Icon(VaadinIcon.BELL_O));
+        notifications.addThemeVariants(ButtonVariant.LUMO_TERTIARY_INLINE);
+        notifications.setTooltipText("Включить уведомления в браузере");
+        notifications.getElement().setAttribute("aria-label", "Включить уведомления в браузере");
+        notifications.getElement().executeJs(
+                "this.addEventListener('click', function() {"
+                        + " if (window.enableBrowserNotifications) window.enableBrowserNotifications();"
+                        + " });");
+
         Button logout = new Button("Выйти", e -> logout());
         logout.addThemeVariants(ButtonVariant.LUMO_TERTIARY_INLINE);
 
@@ -159,7 +213,7 @@ public abstract class BaseView extends VerticalLayout {
             applyThemeButton(themeToggle, next);
         });
 
-        HorizontalLayout right = new HorizontalLayout(user, themeToggle, logout);
+        HorizontalLayout right = new HorizontalLayout(user, notifications, themeToggle, logout);
         right.setAlignItems(FlexComponent.Alignment.CENTER);
         right.setSpacing(true);
 

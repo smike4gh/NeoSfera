@@ -7,6 +7,7 @@ import com.example.taskmanager.model.UserOrgLink;
 import com.example.taskmanager.repository.AppUserRepository;
 import com.example.taskmanager.repository.UserOrgLinkRepository;
 import com.example.taskmanager.service.CurrentUserService;
+import com.example.taskmanager.service.NotificationHub;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.grid.Grid;
@@ -47,8 +48,8 @@ public class ProfileView extends BaseView {
 
     public ProfileView(AppUserRepository users, PasswordEncoder passwordEncoder,
                        CurrentUserService currentUsers, BuildInfo buildInfo,
-                       UserOrgLinkRepository userOrgLinks) {
-        super(currentUsers, buildInfo);
+                       UserOrgLinkRepository userOrgLinks, NotificationHub notificationHub) {
+        super(currentUsers, buildInfo, notificationHub);
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.currentUsers = currentUsers;

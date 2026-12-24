@@ -12,6 +12,7 @@ import com.example.taskmanager.repository.StreamRepository;
 import com.example.taskmanager.repository.TeamRepository;
 import com.example.taskmanager.repository.TeamRoleRepository;
 import com.example.taskmanager.service.CurrentUserService;
+import com.example.taskmanager.service.NotificationHub;
 import com.example.taskmanager.service.TaskService;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.button.Button;
@@ -81,8 +82,8 @@ public class MainView extends BaseView {
     public MainView(TaskService service, CurrentUserService currentUsers, BuildInfo buildInfo,
                     DivisionRepository divisionRepo, StreamRepository streamRepo,
                     ClusterRepository clusterRepo, TeamRepository teamRepo,
-                    TeamRoleRepository teamRoleRepo) {
-        super(currentUsers, buildInfo);
+                    TeamRoleRepository teamRoleRepo, NotificationHub notificationHub) {
+        super(currentUsers, buildInfo, notificationHub);
         this.service = service;
         this.currentUsers = currentUsers;
         this.divisionRepo = divisionRepo;
