@@ -120,7 +120,7 @@ public class ProfileView extends BaseView {
         linksCard.addClassName("app-card");
         linksCard.setPadding(false);
         linksCard.setSpacing(false);
-        Span linksTitle = new Span("Связки оргструктуры");
+        Span linksTitle = new Span("Оргструктура");
         linksTitle.addClassName("app-card-title");
         Span linksHint = new Span("Изменение связок оргструктуры — в разделе «Пользователи»");
         linksHint.addClassName("app-card-hint");

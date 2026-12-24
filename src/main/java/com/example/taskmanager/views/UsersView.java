@@ -136,7 +136,7 @@ public class UsersView extends BaseView {
                 .setAutoWidth(true).setFlexGrow(0).setSortable(true);
 
         grid.addComponentColumn(u -> OrgLinkCell.create(u.getOrgLinks()))
-                .setHeader("Оргструктура (связки)").setFlexGrow(3);
+                .setHeader("Оргструктура").setFlexGrow(3);
 
         grid.addComponentColumn(u -> {
             if (!userScope.canManageUser(currentUsers.get(), u)) {

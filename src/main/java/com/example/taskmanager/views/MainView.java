@@ -111,7 +111,9 @@ public class MainView extends BaseView {
     }
 
     private HorizontalLayout buildHeading(AppUser user) {
-        String subtitle = user == null ? "" : user.displayName() + " · " + user.getRole().getLabel();
+        String subtitle = user == null ? ""
+                : user.displayName() + " · " + user.getRole().getLabel()
+                + " · " + assigneeTeamRoles(user);
         Button add = null;
         if (service.canCreate(user)) {
             add = new Button("Создать задачу", new Icon(VaadinIcon.PLUS));
