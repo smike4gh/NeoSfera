@@ -210,6 +210,9 @@ public class TaskService {
         return repository.findById(changes.getId())
                 .filter(t -> canEdit(t, user))
                 .map(t -> {
+                    if (t.isDone() && changes.getStatus() != null && changes.getStatus() != TaskStatus.DONE) {
+                        return false;
+                    }
                     Long oldParentId = t.getParent() == null ? null : t.getParent().getId();
                     t.setTitle(changes.getTitle());
                     t.setDescription(changes.getDescription());
@@ -337,6 +340,9 @@ public class TaskService {
             return false;
         }
         return repository.findById(task.getId()).map(t -> {
+            if (t.isDone() && status != TaskStatus.DONE) {
+                return false;
+            }
             t.setStatus(status);
             repository.save(t);
             if (status == TaskStatus.DONE) {
