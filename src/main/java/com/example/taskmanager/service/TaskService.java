@@ -1,11 +1,15 @@
 package com.example.taskmanager.service;
 
 import com.example.taskmanager.model.AppUser;
+import com.example.taskmanager.model.Cluster;
+import com.example.taskmanager.model.Division;
 import com.example.taskmanager.model.Role;
 import com.example.taskmanager.model.Stream;
 import com.example.taskmanager.model.Task;
 import com.example.taskmanager.model.TaskComment;
 import com.example.taskmanager.model.TaskStatus;
+import com.example.taskmanager.model.Team;
+import com.example.taskmanager.model.TeamRole;
 import com.example.taskmanager.model.UserOrgLink;
 import com.example.taskmanager.repository.AppUserRepository;
 import com.example.taskmanager.repository.StreamRepository;
@@ -183,6 +187,53 @@ public class TaskService {
                 }
             }
             if (managesStream) {
+                result.add(u);
+            }
+        }
+        result.sort(Comparator.comparing(AppUser::displayName, String.CASE_INSENSITIVE_ORDER));
+        return result;
+    }
+
+    /**
+     * Users matching all selected org filter values (stream, team, etc.).
+     * One of the user's org links must satisfy every non-null criterion;
+     * null criteria are ignored. Each user appears once.
+     */
+    public List<AppUser> usersMatchingOrgFilter(Division division, Stream stream, Cluster cluster,
+                                                Team team, TeamRole teamRole) {
+        Long divisionId = division == null ? null : division.getId();
+        Long streamId = stream == null ? null : stream.getId();
+        Long clusterId = cluster == null ? null : cluster.getId();
+        Long teamId = team == null ? null : team.getId();
+        Long teamRoleId = teamRole == null ? null : teamRole.getId();
+        List<AppUser> result = new ArrayList<>();
+        for (AppUser u : users.findAll()) {
+            boolean matched = false;
+            for (UserOrgLink link : u.getOrgLinks()) {
+                if (divisionId != null && (link.getDivision() == null
+                        || !divisionId.equals(link.getDivision().getId()))) {
+                    continue;
+                }
+                if (streamId != null && (link.getStream() == null
+                        || !streamId.equals(link.getStream().getId()))) {
+                    continue;
+                }
+                if (clusterId != null && (link.getCluster() == null
+                        || !clusterId.equals(link.getCluster().getId()))) {
+                    continue;
+                }
+                if (teamId != null && (link.getTeam() == null
+                        || !teamId.equals(link.getTeam().getId()))) {
+                    continue;
+                }
+                if (teamRoleId != null && (link.getTeamRole() == null
+                        || !teamRoleId.equals(link.getTeamRole().getId()))) {
+                    continue;
+                }
+                matched = true;
+                break;
+            }
+            if (matched) {
                 result.add(u);
             }
         }

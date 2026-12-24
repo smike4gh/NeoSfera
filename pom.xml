@@ -13,7 +13,7 @@
 
     <groupId>com.example</groupId>
     <artifactId>task-manager</artifactId>
-    <version>1.0.1</version>
+    <version>1.1.0</version>
     <name>task-manager</name>
     <description>Task manager built with Vaadin Flow + Spring Boot</description>
 

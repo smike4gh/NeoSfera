@@ -6,8 +6,14 @@ import com.example.taskmanager.model.Priority;
 import com.example.taskmanager.model.Task;
 import com.example.taskmanager.model.TaskComment;
 import com.example.taskmanager.model.TaskStatus;
+import com.example.taskmanager.repository.ClusterRepository;
+import com.example.taskmanager.repository.DivisionRepository;
+import com.example.taskmanager.repository.StreamRepository;
+import com.example.taskmanager.repository.TeamRepository;
+import com.example.taskmanager.repository.TeamRoleRepository;
 import com.example.taskmanager.service.CurrentUserService;
 import com.example.taskmanager.service.TaskService;
+import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.combobox.ComboBox;
@@ -54,6 +60,11 @@ public class MainView extends BaseView {
 
     private final TaskService service;
     private final CurrentUserService currentUsers;
+    private final DivisionRepository divisionRepo;
+    private final StreamRepository streamRepo;
+    private final ClusterRepository clusterRepo;
+    private final TeamRepository teamRepo;
+    private final TeamRoleRepository teamRoleRepo;
     private final Grid<Task> grid = new Grid<>(Task.class, false);
     private final Span stats = new Span();
     private final TextField searchField = new TextField();
@@ -67,10 +78,18 @@ public class MainView extends BaseView {
     private final Set<Long> collapsedIds = new HashSet<>();
     private final Set<Long> parentIdsInView = new HashSet<>();
 
-    public MainView(TaskService service, CurrentUserService currentUsers, BuildInfo buildInfo) {
+    public MainView(TaskService service, CurrentUserService currentUsers, BuildInfo buildInfo,
+                    DivisionRepository divisionRepo, StreamRepository streamRepo,
+                    ClusterRepository clusterRepo, TeamRepository teamRepo,
+                    TeamRoleRepository teamRoleRepo) {
         super(currentUsers, buildInfo);
         this.service = service;
         this.currentUsers = currentUsers;
+        this.divisionRepo = divisionRepo;
+        this.streamRepo = streamRepo;
+        this.clusterRepo = clusterRepo;
+        this.teamRepo = teamRepo;
+        this.teamRoleRepo = teamRoleRepo;
         AppUser user = currentUsers.get();
 
         add(buildTopBar(MainView.class));
@@ -426,7 +445,7 @@ public class MainView extends BaseView {
             return;
         }
         Dialog dialog = new Dialog();
-        dialog.setWidth("620px");
+        dialog.setWidth("min(700px, 95vw)");
         dialog.setHeaderTitle(creating ? "Новая задача"
                 : "Задача № " + (task.getNumber() == null ? task.getId() : task.getNumber())
                 + ": " + task.getTitle());
@@ -478,13 +497,10 @@ public class MainView extends BaseView {
             }
             return box;
         }));
-        assignee.setRequiredIndicatorVisible(true);
         assignee.setWidthFull();
-        if (creating) {
-            if (!assignable.isEmpty()) {
-                assignee.setValue(assignable.get(0));
-            }
-        } else if (task.getAssignee() != null && task.getAssignee().getId() != null) {
+        assignee.setPlaceholder("не выбран");
+        assignee.setClearButtonVisible(true);
+        if (!creating && task.getAssignee() != null && task.getAssignee().getId() != null) {
             assignable.stream()
                     .filter(u -> task.getAssignee().getId().equals(u.getId()))
                     .findFirst().ifPresent(assignee::setValue);
@@ -503,7 +519,9 @@ public class MainView extends BaseView {
                     .findFirst().ifPresent(parent::setValue);
         }
 
-        ComboBox<String> stream = creating ? buildStreamCombo() : null;
+        final OrgFilterFields multi = creating
+                ? new OrgFilterFields(divisionRepo, streamRepo, clusterRepo, teamRepo, teamRoleRepo)
+                : null;
 
         Span error = new Span();
         error.getStyle().set("color", "#c62828");
@@ -515,13 +533,12 @@ public class MainView extends BaseView {
 
         save.addClickListener(e -> {
             String newTitle = title.getValue() == null ? "" : title.getValue().trim();
-            String streamValue = stream == null ? null : stream.getValue();
-            boolean byStream = creating && streamValue != null && !streamValue.isBlank();
+            boolean hasMultiFilter = creating && multi != null && !multi.isEmpty();
             String problem = null;
             if (newTitle.isEmpty()) {
                 problem = "Введите название задачи";
-            } else if (!byStream && assignee.getValue() == null) {
-                problem = "Выберите исполнителя";
+            } else if (assignee.getValue() == null && !hasMultiFilter) {
+                problem = "Выберите исполнителя или заполните блок «Множественное назначение»";
             }
             if (problem != null) {
                 error.setText(problem);
@@ -531,26 +548,28 @@ public class MainView extends BaseView {
 
             String desc = description.getValue() == null ? "" : description.getValue().trim();
             if (creating) {
-                if (byStream) {
-                    List<AppUser> managers = service.streamManagers(streamValue, user);
-                    if (managers.isEmpty()) {
-                        error.setText("В выбранном стриме нет руководителей, кроме вас");
-                        error.setVisible(true);
-                        return;
-                    }
-                    for (AppUser manager : managers) {
-                        Task created = new Task(null, newTitle, desc.isEmpty() ? null : desc,
-                                priority.getValue(), due.getValue(), TaskStatus.ASSIGNED);
-                        created.setAssignee(manager);
-                        created.setParent(parent.getValue());
-                        service.add(created, user);
-                    }
-                } else {
+                if (assignee.getValue() != null) {
                     Task created = new Task(null, newTitle, desc.isEmpty() ? null : desc,
                             priority.getValue(), due.getValue(), TaskStatus.ASSIGNED);
                     created.setAssignee(assignee.getValue());
                     created.setParent(parent.getValue());
                     service.add(created, user);
+                } else {
+                    List<AppUser> targets = service.usersMatchingOrgFilter(
+                            multi.getDivision(), multi.getStream(), multi.getCluster(),
+                            multi.getTeam(), multi.getTeamRole());
+                    if (targets.isEmpty()) {
+                        error.setText("По заданным условиям множественного назначения не найден ни один пользователь");
+                        error.setVisible(true);
+                        return;
+                    }
+                    for (AppUser targetUser : targets) {
+                        Task created = new Task(null, newTitle, desc.isEmpty() ? null : desc,
+                                priority.getValue(), due.getValue(), TaskStatus.ASSIGNED);
+                        created.setAssignee(targetUser);
+                        created.setParent(parent.getValue());
+                        service.add(created, user);
+                    }
                 }
             } else {
                 Task changes = new Task();
@@ -580,11 +599,30 @@ public class MainView extends BaseView {
             form.add(status);
         }
         form.add(due, assignee, parent);
-        if (stream != null) {
-            form.add(stream);
-        }
         form.setResponsiveSteps(new FormLayout.ResponsiveStep("0", 1));
-        dialog.add(form, error, new HorizontalLayout(save, cancel));
+        if (creating && multi != null) {
+            VerticalLayout multiBox = new VerticalLayout();
+            multiBox.setPadding(false);
+            multiBox.setSpacing(false);
+            Span multiTitle = new Span("Множественное назначение");
+            multiTitle.getStyle().set("font-weight", "600").set("margin-top", "8px");
+            Span multiHint = new Span("Если исполнитель не выбран, задача создастся всем пользователям, "
+                    + "подходящим под выбранные условия. Незаполненные поля игнорируются.");
+            multiHint.getStyle()
+                    .set("font-size", "12px")
+                    .set("color", "var(--lumo-secondary-text-color)")
+                    .set("white-space", "normal");
+            FormLayout filterForm = new FormLayout();
+            filterForm.setResponsiveSteps(new FormLayout.ResponsiveStep("0", 1),
+                    new FormLayout.ResponsiveStep("520px", 2));
+            for (Component field : multi.getFields()) {
+                filterForm.add(field);
+            }
+            multiBox.add(multiTitle, multiHint, filterForm);
+            dialog.add(form, multiBox, error, new HorizontalLayout(save, cancel));
+        } else {
+            dialog.add(form, error, new HorizontalLayout(save, cancel));
+        }
         dialog.open();
     }
 
@@ -613,16 +651,6 @@ public class MainView extends BaseView {
         status.setValue(initial == null ? TaskStatus.ASSIGNED : initial);
         status.setWidthFull();
         return status;
-    }
-
-    private ComboBox<String> buildStreamCombo() {
-        ComboBox<String> stream = new ComboBox<>("Стрим");
-        stream.setItems(service.streamOptions());
-        stream.setClearButtonVisible(true);
-        stream.setPlaceholder("не выбран");
-        stream.setHelperText("Задача создастся на всех руководителей стрима (кроме вас)");
-        stream.setWidthFull();
-        return stream;
     }
 
     private void refresh(AppUser user) {
