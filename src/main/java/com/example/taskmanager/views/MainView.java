@@ -25,6 +25,7 @@ import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.progressbar.ProgressBar;
 import com.vaadin.flow.component.textfield.TextArea;
 import com.vaadin.flow.component.textfield.TextField;
+import com.vaadin.flow.data.renderer.ComponentRenderer;
 import com.vaadin.flow.data.value.ValueChangeMode;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
@@ -456,7 +457,23 @@ public class MainView extends BaseView {
         List<AppUser> assignable = creating ? service.assignableFor(user) : service.assignableForEdit(task, user);
         ComboBox<AppUser> assignee = new ComboBox<>("Исполнитель");
         assignee.setItems(assignable);
-        assignee.setItemLabelGenerator(AppUser::displayName);
+        assignee.setItemLabelGenerator(MainView::assigneeLabel);
+        assignee.setRenderer(new ComponentRenderer<>(u -> {
+            VerticalLayout box = new VerticalLayout();
+            box.setPadding(false);
+            box.setSpacing(false);
+            Span name = new Span(u.displayName());
+            String contacts = assigneeContacts(u);
+            if (!contacts.isEmpty()) {
+                Span details = new Span(contacts);
+                details.getStyle().set("font-size", "12px")
+                        .set("color", "var(--lumo-secondary-text-color)");
+                box.add(name, details);
+            } else {
+                box.add(name);
+            }
+            return box;
+        }));
         assignee.setRequiredIndicatorVisible(true);
         assignee.setWidthFull();
         if (creating) {
@@ -472,7 +489,7 @@ public class MainView extends BaseView {
         List<Task> parents = service.parentOptionsFor(task, user);
         ComboBox<Task> parent = new ComboBox<>("Родительская задача");
         parent.setItems(parents);
-        parent.setItemLabelGenerator(Task::getTitle);
+        parent.setItemLabelGenerator(MainView::parentTaskLabel);
         parent.setClearButtonVisible(true);
         parent.setPlaceholder("нет (верхнеуровневая)");
         parent.setWidthFull();
@@ -519,7 +536,7 @@ public class MainView extends BaseView {
                     }
                     for (AppUser manager : managers) {
                         Task created = new Task(null, newTitle, desc.isEmpty() ? null : desc,
-                                priority.getValue(), due.getValue(), status.getValue());
+                                priority.getValue(), due.getValue(), TaskStatus.ASSIGNED);
                         created.setAssignee(manager);
                         created.setParent(parent.getValue());
                         service.add(created, user);
@@ -565,6 +582,26 @@ public class MainView extends BaseView {
         form.setResponsiveSteps(new FormLayout.ResponsiveStep("0", 1));
         dialog.add(form, error, new HorizontalLayout(save, cancel));
         dialog.open();
+    }
+
+    private static String parentTaskLabel(Task t) {
+        Long num = t.getNumber() == null ? t.getId() : t.getNumber();
+        String title = t.getTitle() == null ? "" : t.getTitle();
+        return num == null ? title : "№ " + num + " — " + title;
+    }
+
+    private static String assigneeContacts(AppUser u) {
+        String login = u.getUsername() == null ? "" : u.getUsername().trim();
+        String email = u.getEmail() == null ? "" : u.getEmail().trim();
+        if (!login.isEmpty() && !email.isEmpty()) {
+            return login + ", " + email;
+        }
+        return !login.isEmpty() ? login : email;
+    }
+
+    private static String assigneeLabel(AppUser u) {
+        String contacts = assigneeContacts(u);
+        return contacts.isEmpty() ? u.displayName() : u.displayName() + " (" + contacts + ")";
     }
 
     private ComboBox<TaskStatus> buildStatusCombo(TaskStatus initial) {
