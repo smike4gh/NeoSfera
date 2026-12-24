@@ -97,6 +97,15 @@ git commit ...
 если версия в `pom.xml` не изменилась относительно HEAD, коммит отклоняется.
 Включить хук в клоне: `git config core.hooksPath scripts/git-hooks`.
 
+После `git push` каждый коммит оформляется новым GitHub-релизом с описанием изменений:
+
+```bash
+./scripts/release.sh "v1.1.1 — краткое название" "Описание изменений (Markdown)"
+```
+
+Скрипт берёт версию из `pom.xml`, проверяет, что `HEAD` отправлен в `origin`,
+создаёт аннотированный тег `vX.Y.Z` и GitHub Release с указанным описанием.
+
 ## Запуск (dev)
 
 Конфигурация — `src/main/resources/application.properties` (лежит в репозитории; секретов в ней нет):
