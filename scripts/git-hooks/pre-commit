@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+get_ver() {
+  awk '
+    /<artifactId>task-manager<\/artifactId>/ { seen=1; next }
+    seen && /<version>/ {
+      line=$0
+      sub(/.*<version>/, "", line)
+      sub(/<\/version>.*/, "", line)
+      print line
+      exit
+    }
+  '
+}
+
+head_ver=$(git show HEAD:pom.xml 2>/dev/null | get_ver || true)
+staged_ver=$(git show :pom.xml 2>/dev/null | get_ver || true)
+
+if [ -z "$staged_ver" ]; then
+  exit 0
+fi
+if [ -z "$head_ver" ] || [ "$head_ver" != "$staged_ver" ]; then
+  exit 0
+fi
+
+echo "ОШИБКА: версия в pom.xml не увеличена (осталась $staged_ver)." >&2
+echo "Перед коммитом выполните: scripts/bump-version.sh patch|minor|major" >&2
+echo "  patch — исправления, мелкие правки, документация, инфраструктура" >&2
+echo "  minor — новая функциональность" >&2
+echo "  major — несовместимые или крупные изменения" >&2
+exit 1

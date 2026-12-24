@@ -13,7 +13,7 @@
 
     <groupId>com.example</groupId>
     <artifactId>task-manager</artifactId>
-    <version>1.0.0</version>
+    <version>1.0.1</version>
     <name>task-manager</name>
     <description>Task manager built with Vaadin Flow + Spring Boot</description>
 
@@ -67,6 +67,7 @@
     </dependencies>
 
     <build>
+        <finalName>task-manager</finalName>
         <defaultGoal>spring-boot:run</defaultGoal>
         <plugins>
             <plugin>
