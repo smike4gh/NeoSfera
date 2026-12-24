@@ -93,7 +93,7 @@ public abstract class BaseView extends VerticalLayout {
                         + "  btn.setAttribute('title', label);"
                         + "  btn.setAttribute('aria-label', label);"
                         + "  var icon = btn.querySelector('vaadin-icon');"
-                        + "  if (icon) { icon.setAttribute('icon', enabled ? 'vaadin:bell' : 'vaadin:bell-o'); }"
+                        + "  if (icon) { icon.setAttribute('icon', enabled ? 'vaadin:bell' : 'vaadin:bell-slash-o'); }"
                         + "};"
                         + "window.toggleTaskNotifications = function() {"
                         + "  if (!('Notification' in window)) { alert('Браузер не поддерживает уведомления'); return; }"
@@ -242,7 +242,7 @@ public abstract class BaseView extends VerticalLayout {
         user.addClassName("app-user-chip");
 
         Button notifications = new Button();
-        notifications.setIcon(new Icon(VaadinIcon.BELL_O));
+        notifications.setIcon(new Icon(VaadinIcon.BELL_SLASH_O));
         notifications.addThemeVariants(ButtonVariant.LUMO_TERTIARY_INLINE);
         notifications.addClassName("app-icon-btn");
         notifications.getElement().setAttribute("data-notifications-btn", "");

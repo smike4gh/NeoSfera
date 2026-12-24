@@ -315,11 +315,9 @@ public class MainView extends BaseView {
             box.addClassName("assignee-cell");
             Span name = new Span(assignee.displayName());
             name.addClassName("assignee-name");
-            Span teamRole = new Span("Роль в команде: " + assigneeTeamRoles(assignee));
+            Span teamRole = new Span(assigneeTeamRoles(assignee));
             teamRole.addClassName("assignee-role");
-            Span appRole = new Span("Роль в приложении: " + assigneeAppRole(assignee));
-            appRole.addClassName("assignee-role");
-            box.add(name, teamRole, appRole);
+            box.add(name, teamRole);
             return box;
         }).setHeader("Исполнитель").setSortable(true)
                 .setComparator(t -> t.getAssignee() == null ? "" : t.getAssignee().displayName())
@@ -930,11 +928,4 @@ public class MainView extends BaseView {
         return roles.isEmpty() ? "—" : String.join(", ", roles);
     }
 
-    private static String assigneeAppRole(AppUser u) {
-        if (u == null) {
-            return "—";
-        }
-        String name = u.getAppRoleName();
-        return name == null || name.isBlank() ? "—" : name;
-    }
 }
