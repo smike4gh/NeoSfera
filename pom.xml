@@ -13,13 +13,15 @@
 
     <groupId>com.example</groupId>
     <artifactId>task-manager</artifactId>
-    <version>1.5.2</version>
+    <version>1.5.3</version>
     <name>task-manager</name>
     <description>Task manager built with Vaadin Flow + Spring Boot</description>
 
     <properties>
         <java.version>25</java.version>
         <vaadin.version>25.3.10</vaadin.version>
+        <!-- Приложение всегда собирается и запускается в production mode (dev mode отключён) -->
+        <vaadin.productionMode>true</vaadin.productionMode>
         <postgresql.version>42.3.3</postgresql.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
@@ -40,11 +42,6 @@
         <dependency>
             <groupId>com.vaadin</groupId>
             <artifactId>vaadin-spring-boot-starter</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.vaadin</groupId>
-            <artifactId>vaadin-dev</artifactId>
-            <optional>true</optional>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -85,35 +82,23 @@
                             <goal>prepare-frontend</goal>
                         </goals>
                     </execution>
+                    <execution>
+                        <id>build-frontend</id>
+                        <goals>
+                            <goal>build-frontend</goal>
+                        </goals>
+                        <phase>compile</phase>
+                    </execution>
                 </executions>
             </plugin>
         </plugins>
     </build>
 
     <profiles>
+        <!-- Профиль оставлен для совместимости с командой `mvn -Pproduction ...`;
+             production mode теперь включён по умолчанию. -->
         <profile>
             <id>production</id>
-            <properties>
-                <vaadin.productionMode>true</vaadin.productionMode>
-            </properties>
-            <build>
-                <plugins>
-                    <plugin>
-                        <groupId>com.vaadin</groupId>
-                        <artifactId>vaadin-maven-plugin</artifactId>
-                        <version>${vaadin.version}</version>
-                        <executions>
-                            <execution>
-                                <id>build-frontend</id>
-                                <goals>
-                                    <goal>build-frontend</goal>
-                                </goals>
-                                <phase>compile</phase>
-                            </execution>
-                        </executions>
-                    </plugin>
-                </plugins>
-            </build>
         </profile>
     </profiles>
 </project>

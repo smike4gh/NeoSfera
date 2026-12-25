@@ -113,7 +113,11 @@ git commit ...
 Скрипт берёт версию из `pom.xml`, проверяет, что `HEAD` отправлен в `origin`,
 создаёт аннотированный тег `vX.Y.Z` и GitHub Release с указанным описанием.
 
-## Запуск (dev)
+## Запуск
+
+Приложение всегда собирается и запускается в **production mode** (Vaadin dev mode отключён,
+`vaadin-dev` не входит в зависимости): фронтенд-бандл собирается автоматически при компиляции,
+поэтому скачанный из GitHub проект запускается без dev-сервера и без доступа к папке проекта.
 
 Конфигурация — `src/main/resources/application.properties` (лежит в репозитории; секретов в ней нет):
 по умолчанию подключается к `jdbc:postgresql://localhost:5432/vaadin_tasks` под `vaadin`,
@@ -121,18 +125,24 @@ git commit ...
 `APP_ADMIN_PASSWORD` (можно переопределить также `DB_URL`, `DB_USERNAME`, `APP_ADMIN_USERNAME`).
 Для другой базы достаточно поправить значения в файле или задать эти переменные.
 
+Нужны JDK 25 и Maven (Node Vaadin скачает сам при первой сборке). В Windows команды те же, но вместо
+`export` используется `set` (или запуск из PowerShell с `$env:JAVA_HOME=...`).
+
 ```bash
-export JAVA_HOME=$HOME/tools/jdk25
-export PATH=$JAVA_HOME/bin:$HOME/tools/maven/bin:$PATH
-export PATH=$HOME/.hermes/tools/node-26.12.1-linux-x64/bin:$PATH
-cd ~/vaadin-taskmanager
+# сборка (production mode по умолчанию)
+mvn clean package -DskipTests
+
+# запуск собранного приложения
+java -jar target/task-manager.jar
+
+# либо запуск из исходников (тоже production mode)
 mvn spring-boot:run
 ```
 
 ## Продакшн-сборка
 
 ```bash
-mvn -Pproduction clean package -DskipTests
+mvn clean package -DskipTests
 systemctl --user restart vaadin-taskmanager
 ```
 
