@@ -301,7 +301,8 @@ public class TaskService {
         return repository.findById(changes.getId())
                 .filter(t -> canEdit(t, user))
                 .map(t -> {
-                    if (t.isDone() && changes.getStatus() != null && changes.getStatus() != TaskStatus.DONE
+                    boolean wasDone = t.isDone();
+                    if (wasDone && changes.getStatus() != null && changes.getStatus() != TaskStatus.DONE
                             && !canReopenCompleted(user)) {
                         return false;
                     }
@@ -322,6 +323,9 @@ public class TaskService {
                     Long newParentId = t.getParent() == null ? null : t.getParent().getId();
                     if (t.isDone()) {
                         completeParentChain(newParentId);
+                    }
+                    if (wasDone && !t.isDone()) {
+                        reopenParentChain(newParentId);
                     }
                     if (oldParentId != null && !oldParentId.equals(newParentId)) {
                         completeParentChain(oldParentId);
@@ -356,6 +360,23 @@ public class TaskService {
      * Auto-completion: if all direct children of the parent are DONE, the parent becomes DONE
      * too, and the check continues upward through the ancestor chain.
      */
+    /**
+     * When a completed task is returned to work, its completed ancestors are also
+     * returned from DONE to IN_PROGRESS, walking up the tree.
+     */
+    private void reopenParentChain(Long parentId) {
+        Long currentId = parentId;
+        while (currentId != null) {
+            Task parent = repository.findById(currentId).orElse(null);
+            if (parent == null || !parent.isDone()) {
+                return;
+            }
+            parent.setStatus(TaskStatus.IN_PROGRESS);
+            repository.save(parent);
+            currentId = parent.getParent() == null ? null : parent.getParent().getId();
+        }
+    }
+
     private void completeParentChain(Long parentId) {
         Long currentId = parentId;
         while (currentId != null) {
@@ -437,13 +458,16 @@ public class TaskService {
             return false;
         }
         return repository.findById(task.getId()).map(t -> {
-            if (t.isDone() && status != TaskStatus.DONE && !canReopenCompleted(user)) {
+            boolean wasDone = t.isDone();
+            if (wasDone && status != TaskStatus.DONE && !canReopenCompleted(user)) {
                 return false;
             }
             t.setStatus(status);
             repository.save(t);
             if (status == TaskStatus.DONE) {
                 completeParentChain(t.getParent() == null ? null : t.getParent().getId());
+            } else if (wasDone) {
+                reopenParentChain(t.getParent() == null ? null : t.getParent().getId());
             }
             return true;
         }).orElse(false);
