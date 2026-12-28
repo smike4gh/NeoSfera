@@ -21,6 +21,7 @@ import com.vaadin.flow.router.Route;
 import jakarta.annotation.security.RolesAllowed;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Route("profile")
@@ -209,6 +210,7 @@ public class ProfileView extends BaseView {
             return;
         }
         user.setPassword(passwordEncoder.encode(nw));
+        user.setPasswordChangedAt(LocalDateTime.now());
         users.save(user);
         currentPassword.clear();
         newPassword.clear();

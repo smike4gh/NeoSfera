@@ -38,6 +38,7 @@ import com.vaadin.flow.router.Route;
 import jakarta.annotation.security.RolesAllowed;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -366,6 +367,7 @@ public class UsersView extends BaseView {
             }
             if (!pw.isEmpty()) {
                 target.setPassword(passwordEncoder.encode(pw));
+                target.setPasswordChangedAt(LocalDateTime.now());
             }
             target = users.save(target);
             for (Long rid : removedLinkIds) {

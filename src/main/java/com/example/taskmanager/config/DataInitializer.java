@@ -31,6 +31,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalDateTime;
 import java.security.SecureRandom;
 import java.sql.Types;
 import java.time.LocalDate;
@@ -197,6 +198,7 @@ public class DataInitializer implements CommandLineRunner {
                     ? randomPassword()
                     : adminPassword;
             admin = new AppUser(adminUsername, passwordEncoder.encode(password));
+            admin.setPasswordChangedAt(LocalDateTime.now());
             admin.setFullName("Администратор Системы");
             admin.setEmail("admin@neosfera.ru");
             admin.setAppRole(resolveAppRole(Role.ADMIN));
@@ -429,6 +431,7 @@ public class DataInitializer implements CommandLineRunner {
                                String fullName, String email, String streamName) {
         return userRepository.findByUsername(username).orElseGet(() -> {
             AppUser u = new AppUser(username, passwordEncoder.encode(rawPassword));
+            u.setPasswordChangedAt(LocalDateTime.now());
             u.setFullName(fullName);
             u.setEmail(email);
             u.setAppRole(resolveAppRole(role));

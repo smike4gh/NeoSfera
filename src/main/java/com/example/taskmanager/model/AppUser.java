@@ -15,6 +15,7 @@ import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 import jakarta.persistence.Transient;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -47,6 +48,14 @@ public class AppUser {
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "app_role_id")
     private AppRole appRole;
+
+    /** Время последнего успешного входа в приложение. */
+    @Column(name = "last_login_at")
+    private LocalDateTime lastLoginAt;
+
+    /** Время последнего изменения пароля (создание пользователя или смена/сброс пароля). */
+    @Column(name = "password_changed_at")
+    private LocalDateTime passwordChangedAt;
 
     /** Связки с оргструктурой: Управление, Стрим, Кластер, Команда, Роль в команде. */
     @OneToMany(mappedBy = "user", fetch = FetchType.EAGER)
@@ -133,6 +142,22 @@ public class AppUser {
 
     public void setTheme(ThemeMode theme) {
         this.theme = theme;
+    }
+
+    public LocalDateTime getLastLoginAt() {
+        return lastLoginAt;
+    }
+
+    public void setLastLoginAt(LocalDateTime lastLoginAt) {
+        this.lastLoginAt = lastLoginAt;
+    }
+
+    public LocalDateTime getPasswordChangedAt() {
+        return passwordChangedAt;
+    }
+
+    public void setPasswordChangedAt(LocalDateTime passwordChangedAt) {
+        this.passwordChangedAt = passwordChangedAt;
     }
 
     public AppRole getAppRole() {
