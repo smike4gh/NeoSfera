@@ -96,6 +96,14 @@ public class TaskService {
                 || sameUser(task.getCreatedBy(), user);
     }
 
+    /**
+     * A completed task may be returned to work (or another status) only by
+     * an administrator or a manager; executors cannot reopen completed tasks.
+     */
+    public boolean canReopenCompleted(AppUser user) {
+        return user != null && (user.getRole() == Role.ADMIN || user.getRole() == Role.MANAGER);
+    }
+
     public boolean canDelete(Task task, AppUser user) {
         if (user == null) {
             return false;
@@ -293,7 +301,8 @@ public class TaskService {
         return repository.findById(changes.getId())
                 .filter(t -> canEdit(t, user))
                 .map(t -> {
-                    if (t.isDone() && changes.getStatus() != null && changes.getStatus() != TaskStatus.DONE) {
+                    if (t.isDone() && changes.getStatus() != null && changes.getStatus() != TaskStatus.DONE
+                            && !canReopenCompleted(user)) {
                         return false;
                     }
                     Long oldParentId = t.getParent() == null ? null : t.getParent().getId();
@@ -428,7 +437,7 @@ public class TaskService {
             return false;
         }
         return repository.findById(task.getId()).map(t -> {
-            if (t.isDone() && status != TaskStatus.DONE) {
+            if (t.isDone() && status != TaskStatus.DONE && !canReopenCompleted(user)) {
                 return false;
             }
             t.setStatus(status);

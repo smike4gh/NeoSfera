@@ -185,7 +185,9 @@ public class MainView extends BaseView {
                 .setWidth("70px").setFlexGrow(0);
 
         grid.addComponentColumn(task -> {
-            if (service.canChangeStatus(task, user) && !task.isDone()) {
+            boolean canChange = service.canChangeStatus(task, user)
+                    && (!task.isDone() || service.canReopenCompleted(user));
+            if (canChange) {
                 ComboBox<TaskStatus> status = new ComboBox<>();
                 status.setItems(TaskStatus.values());
                 status.setItemLabelGenerator(TaskStatus::getLabel);
@@ -487,8 +489,12 @@ public class MainView extends BaseView {
         // В диалоге создания статус не выбирается: новая задача всегда «Назначено».
         ComboBox<TaskStatus> status = creating ? null : buildStatusCombo(task.getStatus());
         if (status != null && task.isDone()) {
-            status.setEnabled(false);
-            status.setHelperText("Задачу в статусе «Выполнено» нельзя вернуть в другой статус");
+            if (service.canReopenCompleted(user)) {
+                status.setHelperText("Задачу можно вернуть в работу или другой статус");
+            } else {
+                status.setEnabled(false);
+                status.setHelperText("Задачу в статусе «Выполнено» нельзя вернуть в другой статус");
+            }
         }
 
         DatePicker due = new DatePicker("Срок");
