@@ -203,17 +203,21 @@ public abstract class BaseView extends VerticalLayout {
         brandRow.addClassName("app-brand-row");
 
         Tab tasksTab = new Tab("Задачи");
+        Tab archiveTab = new Tab("Архив");
         Tab usersTab = new Tab("Пользователи");
         Tab profileTab = new Tab("Профиль");
 
         Tabs tabs = new Tabs();
         tabs.addClassName("app-tabs");
         tabs.add(tasksTab);
+        tabs.add(archiveTab);
         if (isAdmin() || isManager()) {
             tabs.add(usersTab);
         }
         tabs.add(profileTab);
-        if ((isAdmin() || isManager()) && activeView == UsersView.class) {
+        if (activeView == ArchiveView.class) {
+            tabs.setSelectedTab(archiveTab);
+        } else if ((isAdmin() || isManager()) && activeView == UsersView.class) {
             tabs.setSelectedTab(usersTab);
         } else if (activeView == ProfileView.class) {
             tabs.setSelectedTab(profileTab);
@@ -227,6 +231,8 @@ public abstract class BaseView extends VerticalLayout {
             Tab selected = e.getSelectedTab();
             if (selected == tasksTab && activeView != MainView.class) {
                 UI.getCurrent().navigate(MainView.class);
+            } else if (selected == archiveTab && activeView != ArchiveView.class) {
+                UI.getCurrent().navigate(ArchiveView.class);
             } else if (selected == usersTab && activeView != UsersView.class) {
                 UI.getCurrent().navigate(UsersView.class);
             } else if (selected == profileTab && activeView != ProfileView.class) {

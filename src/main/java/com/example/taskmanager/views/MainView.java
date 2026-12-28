@@ -354,18 +354,17 @@ public class MainView extends BaseView {
         }).setHeader("").setAutoWidth(true).setFlexGrow(0);
 
         grid.addComponentColumn(task -> {
-            if (!service.canDelete(task, user)) {
+            if (!service.canArchive(task, user)) {
                 return new Span("");
             }
-            Button delete = new Button("Удалить");
-            delete.addThemeVariants(ButtonVariant.LUMO_SMALL);
-            delete.addClassName("app-action-btn");
-            delete.addClassName("app-action-danger");
-            delete.addClickListener(e -> {
-                service.delete(task, user);
+            Button archive = new Button("В архив");
+            archive.addThemeVariants(ButtonVariant.LUMO_SMALL);
+            archive.addClassName("app-action-btn");
+            archive.addClickListener(e -> {
+                service.archive(task, user);
                 refresh(currentUsers.get());
             });
-            return delete;
+            return archive;
         }).setHeader("").setAutoWidth(true).setFlexGrow(0);
 
         return grid;

@@ -54,18 +54,31 @@ public class TaskService {
     }
 
     /**
-     * Tasks visible to the user:
+     * Tasks visible to the user (active tasks only; archived tasks are returned by
+     * {@link #visibleForArchived(AppUser)}):
      * ADMIN — everything;
      * MANAGER — tasks assigned to them, tasks they created and their subtasks;
      * EXECUTOR — only tasks assigned to them.
      */
     public List<Task> visibleFor(AppUser user) {
+        return visibleFor(user, false);
+    }
+
+    /** Archived tasks visible to the user, with the same role-based scope as {@link #visibleFor(AppUser)}. */
+    public List<Task> visibleForArchived(AppUser user) {
+        return visibleFor(user, true);
+    }
+
+    private List<Task> visibleFor(AppUser user, boolean archived) {
         if (user == null) {
             return List.of();
         }
         List<Task> all = repository.findAll();
         List<Task> result = new ArrayList<>();
         for (Task t : all) {
+            if (t.isArchived() != archived) {
+                continue;
+            }
             if (user.getRole() == Role.ADMIN) {
                 result.add(t);
             } else if (user.getRole() == Role.MANAGER) {
@@ -104,8 +117,9 @@ public class TaskService {
         return user != null && (user.getRole() == Role.ADMIN || user.getRole() == Role.MANAGER);
     }
 
-    public boolean canDelete(Task task, AppUser user) {
-        if (user == null) {
+    /** Archive/restore rights: an administrator or the task's creator. */
+    public boolean canArchive(Task task, AppUser user) {
+        if (task == null || user == null) {
             return false;
         }
         return user.getRole() == Role.ADMIN || sameUser(task.getCreatedBy(), user);
@@ -334,25 +348,41 @@ public class TaskService {
                 }).orElse(false);
     }
 
-    public void delete(Task task, AppUser user) {
-        if (task == null || !canDelete(task, user)) {
+    /** Moves the task and all its subtasks to the archive (no data is deleted). */
+    public boolean archive(Task task, AppUser user) {
+        if (task == null || task.getId() == null || !canArchive(task, user)) {
+            return false;
+        }
+        return setArchivedTree(task.getId(), true);
+    }
+
+    /** Restores the archived task and all its subtasks back to the active task list. */
+    public boolean restoreFromArchive(Task task, AppUser user) {
+        if (task == null || task.getId() == null || !canArchive(task, user)) {
+            return false;
+        }
+        return setArchivedTree(task.getId(), false);
+    }
+
+    private boolean setArchivedTree(Long rootId, boolean archived) {
+        Task root = repository.findById(rootId).orElse(null);
+        if (root == null) {
+            return false;
+        }
+        setArchivedRecursive(root, archived, new HashSet<>());
+        return true;
+    }
+
+    private void setArchivedRecursive(Task task, boolean archived, Set<Long> visited) {
+        if (task == null || task.getId() == null || !visited.add(task.getId())) {
             return;
         }
-        Long id = task.getId();
-        Long parentId = task.getParent() == null ? null : task.getParent().getId();
-        List<TaskComment> existing = comments.findByTaskIdOrderByCreatedAtAscIdAsc(id);
-        if (!existing.isEmpty()) {
-            comments.deleteAll(existing);
+        if (task.isArchived() != archived) {
+            task.setArchived(archived);
+            repository.save(task);
         }
-        for (Task other : repository.findAll()) {
-            if (other.getParent() != null && id.equals(other.getParent().getId())) {
-                other.setParent(null);
-                repository.save(other);
-            }
-        }
-        repository.deleteById(id);
-        if (parentId != null) {
-            completeParentChain(parentId);
+        for (Task child : repository.findByParentId(task.getId())) {
+            setArchivedRecursive(child, archived, visited);
         }
     }
 
@@ -368,7 +398,7 @@ public class TaskService {
         Long currentId = parentId;
         while (currentId != null) {
             Task parent = repository.findById(currentId).orElse(null);
-            if (parent == null || !parent.isDone()) {
+            if (parent == null || parent.isArchived() || !parent.isDone()) {
                 return;
             }
             parent.setStatus(TaskStatus.IN_PROGRESS);
@@ -384,7 +414,9 @@ public class TaskService {
             if (parent == null) {
                 return;
             }
-            List<Task> children = repository.findByParentId(currentId);
+            List<Task> children = repository.findByParentId(currentId).stream()
+                    .filter(c -> !c.isArchived())
+                    .collect(Collectors.toList());
             if (children.isEmpty()) {
                 return;
             }

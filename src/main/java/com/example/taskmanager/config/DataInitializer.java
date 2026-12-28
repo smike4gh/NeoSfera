@@ -192,6 +192,7 @@ public class DataInitializer implements CommandLineRunner {
         migrateUserDictionaries();
         migrateUserOrgLinks();
         ensureAppRoleNotNull();
+        normalizeTaskArchiveColumn();
         AppUser admin = userRepository.findByUsername(adminUsername).orElse(null);
         if (admin == null) {
             String password = adminPassword == null || adminPassword.isBlank()
@@ -440,6 +441,16 @@ public class DataInitializer implements CommandLineRunner {
             log.info("Создан демо-пользователь '{}' ({})", username, role.getLabel());
             return u;
         });
+    }
+
+    /** Ensures old task rows and the DB column have a concrete non-null archive flag. */
+    private void normalizeTaskArchiveColumn() {
+        try {
+            jdbcTemplate.update("update tasks set archived = false where archived is null");
+            jdbcTemplate.execute("ALTER TABLE tasks ALTER COLUMN archived SET DEFAULT false");
+        } catch (Exception e) {
+            log.debug("Не удалось нормализовать tasks.archived: {}", e.getMessage());
+        }
     }
 
     // ---- Справочники оргструктуры пользователей ----

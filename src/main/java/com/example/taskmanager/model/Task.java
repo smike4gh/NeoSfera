@@ -56,6 +56,10 @@ public class Task {
     @JoinColumn(name = "parent_id")
     private Task parent;
 
+    /** Archive flag: archived tasks are hidden from the main task screen and shown in «Архив». */
+    @Column(name = "archived")
+    private Boolean archived = false;
+
     public Task() {
     }
 
@@ -147,6 +151,14 @@ public class Task {
 
     public void setParent(Task parent) {
         this.parent = parent;
+    }
+
+    public boolean isArchived() {
+        return Boolean.TRUE.equals(archived);
+    }
+
+    public void setArchived(boolean archived) {
+        this.archived = archived;
     }
 
     public boolean isOverdue() {
