@@ -253,33 +253,44 @@ public class UsersView extends BaseView {
         }
         final int preservedExistingLinks = preservedLinkCount;
 
-        Grid<UserOrgLink> linksGrid = new Grid<>(UserOrgLink.class, false);
-        linksGrid.setHeight("230px");
-        linksGrid.addColumn(l -> nameOf(l.getDivision())).setHeader("Управление").setAutoWidth(true);
-        linksGrid.addColumn(l -> nameOf(l.getStream())).setHeader("Стрим").setAutoWidth(true);
-        linksGrid.addColumn(l -> nameOf(l.getCluster())).setHeader("Кластер").setAutoWidth(true);
-        linksGrid.addColumn(l -> nameOf(l.getTeam())).setHeader("Команда").setAutoWidth(true);
-        linksGrid.addColumn(l -> nameOf(l.getTeamRole())).setHeader("Роль в команде").setAutoWidth(true);
-        Runnable refreshLinks = () -> linksGrid.setItems(new ArrayList<>(links));
-
-        linksGrid.addComponentColumn(link -> {
-            Button editLink = new Button("Изменить");
-            editLink.addThemeVariants(ButtonVariant.LUMO_SMALL);
-            editLink.addClassName("app-action-btn");
-            editLink.addClickListener(ev -> openLinkEditor(link, links, refreshLinks));
-            Button removeLink = new Button("Удалить");
-            removeLink.addThemeVariants(ButtonVariant.LUMO_SMALL);
-            removeLink.addClassName("app-action-btn");
-            removeLink.addClassName("app-action-danger");
-            removeLink.addClickListener(ev -> {
-                if (link.getId() != null) {
-                    removedLinkIds.add(link.getId());
-                }
-                links.remove(link);
-                refreshLinks.run();
-            });
-            return new HorizontalLayout(editLink, removeLink);
-        }).setHeader("").setAutoWidth(true);
+        VerticalLayout linksList = new VerticalLayout();
+        linksList.addClassName("org-links");
+        linksList.addClassName("org-dialog-links");
+        linksList.setPadding(false);
+        linksList.setSpacing(false);
+        final Runnable[] refreshLinksHolder = new Runnable[1];
+        Runnable refreshLinks = () -> {
+            linksList.removeAll();
+            if (links.isEmpty()) {
+                Span noLinks = new Span("Связки не указаны");
+                noLinks.addClassName("app-card-hint");
+                linksList.add(noLinks);
+                return;
+            }
+            for (UserOrgLink link : links) {
+                Div card = OrgLinkCell.card(link);
+                Button editLink = new Button("Изменить");
+                editLink.addThemeVariants(ButtonVariant.LUMO_SMALL);
+                editLink.addClassName("app-action-btn");
+                editLink.addClickListener(ev -> openLinkEditor(link, links, refreshLinksHolder[0]));
+                Button removeLink = new Button("Удалить");
+                removeLink.addThemeVariants(ButtonVariant.LUMO_SMALL);
+                removeLink.addClassName("app-action-btn");
+                removeLink.addClassName("app-action-danger");
+                removeLink.addClickListener(ev -> {
+                    if (link.getId() != null) {
+                        removedLinkIds.add(link.getId());
+                    }
+                    links.remove(link);
+                    refreshLinksHolder[0].run();
+                });
+                HorizontalLayout actions = new HorizontalLayout(editLink, removeLink);
+                actions.addClassName("org-link-actions");
+                card.add(actions);
+                linksList.add(card);
+            }
+        };
+        refreshLinksHolder[0] = refreshLinks;
 
         Button addLink = new Button("Добавить связку");
         addLink.addClickListener(ev -> openLinkEditor(null, links, refreshLinks));
@@ -388,7 +399,7 @@ public class UsersView extends BaseView {
                 new FormLayout.ResponsiveStep("520px", 2));
         form.add(fullName, email, username, password, appRole);
         form.add(error);
-        dialog.add(form, linksHeader, scopeHint, linksGrid, new HorizontalLayout(save, cancel));
+        dialog.add(form, linksHeader, scopeHint, linksList, new HorizontalLayout(save, cancel));
         dialog.open();
     }
 

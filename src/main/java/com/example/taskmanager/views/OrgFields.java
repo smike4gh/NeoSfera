@@ -14,6 +14,7 @@ import com.example.taskmanager.repository.TeamRoleRepository;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.combobox.ComboBox;
 import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.html.Span;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -35,11 +36,11 @@ public class OrgFields {
     private final TeamRepository teams;
     private final TeamRoleRepository teamRoles;
 
-    private final ComboBox<Division> division = new ComboBox<>("Управление");
-    private final ComboBox<Stream> stream = new ComboBox<>("Стрим");
-    private final ComboBox<Cluster> cluster = new ComboBox<>("Кластер");
-    private final ComboBox<Team> team = new ComboBox<>("Команда");
-    private final ComboBox<TeamRole> teamRole = new ComboBox<>("Роль в команде");
+    private final ComboBox<Division> division = new ComboBox<>();
+    private final ComboBox<Stream> stream = new ComboBox<>();
+    private final ComboBox<Cluster> cluster = new ComboBox<>();
+    private final ComboBox<Team> team = new ComboBox<>();
+    private final ComboBox<TeamRole> teamRole = new ComboBox<>();
     private final List<Division> allowedDivisions;
     private final List<Stream> allowedStreams;
     private final List<Cluster> allowedClusters;
@@ -75,6 +76,11 @@ public class OrgFields {
             box.setRequiredIndicatorVisible(true);
             box.setClearButtonVisible(false);
         }
+        division.getElement().setAttribute("aria-label", "Управление");
+        stream.getElement().setAttribute("aria-label", "Стрим");
+        cluster.getElement().setAttribute("aria-label", "Кластер");
+        team.getElement().setAttribute("aria-label", "Команда");
+        teamRole.getElement().setAttribute("aria-label", "Роль в команде");
 
         division.addValueChangeListener(e -> {
             if (!loading && e.isFromClient()) {
@@ -107,31 +113,36 @@ public class OrgFields {
     }
 
     /**
-     * Returns the selectors arranged as a visual tree:
+     * Returns the selectors arranged as a photo-style card, one field per line:
      * Управление → Стрим → Кластер → Команда → Роль в команде.
      */
     public Div getTreeComponent() {
-        Div roleNode = treeNode(teamRole, null);
-        Div teamNode = treeNode(team, roleNode);
-        Div clusterNode = treeNode(cluster, teamNode);
-        Div streamNode = treeNode(stream, clusterNode);
-        Div divisionNode = treeNode(division, streamNode);
-        divisionNode.addClassName("org-tree-root");
-        Div tree = new Div(divisionNode);
-        tree.addClassName("org-tree");
-        tree.setWidthFull();
-        return tree;
+        Div card = new Div();
+        card.addClassName("org-tree");
+        card.addClassName("org-card");
+        card.add(row("Управление", division, true));
+        card.add(row("Стрим", stream, true));
+        card.add(row("Кластер", cluster, true));
+        card.add(row("Команда", team, true));
+        card.add(row("Роль в команде", teamRole, true));
+        return card;
     }
 
-    private static Div treeNode(Component field, Div child) {
-        Div node = new Div(field);
-        node.addClassName("org-tree-node");
-        if (child != null) {
-            Div children = new Div(child);
-            children.addClassName("org-tree-children");
-            node.add(children);
+    private static Div row(String label, Component field, boolean required) {
+        Div row = new Div();
+        row.addClassName("org-row");
+        Span l = new Span(label);
+        l.addClassName("org-label");
+        if (required) {
+            Span star = new Span("*");
+            star.addClassName("org-required");
+            l.add(star);
         }
-        return node;
+        Div value = new Div(field);
+        value.addClassName("org-value");
+        value.addClassName("org-field");
+        row.add(l, value);
+        return row;
     }
 
     /** Prefills the selectors from a link (or empty for a new one). */

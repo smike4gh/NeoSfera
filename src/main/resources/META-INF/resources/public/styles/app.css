@@ -838,3 +838,92 @@ vaadin-dialog::part(overlay) {
 .org-profile-tree-list vaadin-combo-box {
   width: 100%;
 }
+
+/* ---------- Photo-style org structure cards and forms ---------- */
+
+.org-card,
+.org-link-card {
+  width: 100%;
+  box-sizing: border-box;
+  background: var(--app-surface-2);
+  border: 1px solid var(--app-border);
+  border-radius: 14px;
+  padding: 14px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.org-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  width: 100%;
+  line-height: 1.45;
+  font-size: 13.5px;
+}
+
+.org-row .org-label {
+  flex: 0 0 128px;
+  padding-top: 2px;
+  color: var(--app-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+  white-space: normal;
+  line-height: 1.45;
+}
+
+.org-row .org-value {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--app-text);
+  font-weight: 500;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.org-card .org-row .org-label {
+  padding-top: 7px;
+}
+
+.org-card .org-field {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.org-field vaadin-combo-box {
+  width: 100%;
+}
+
+.org-required {
+  margin-left: 3px;
+  color: var(--app-danger);
+  font-weight: 700;
+}
+
+.org-dialog-links {
+  width: 100%;
+  max-height: 310px;
+  overflow-y: auto;
+  gap: 8px !important;
+}
+
+.org-link-actions {
+  width: 100%;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+@media (max-width: 600px) {
+  .org-row {
+    gap: 8px;
+  }
+
+  .org-row .org-label {
+    flex-basis: 105px;
+    font-size: 10px;
+  }
+}

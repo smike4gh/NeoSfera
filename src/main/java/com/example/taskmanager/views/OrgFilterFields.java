@@ -13,6 +13,7 @@ import com.example.taskmanager.repository.TeamRoleRepository;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.combobox.ComboBox;
 import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.html.Span;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -33,11 +34,11 @@ public class OrgFilterFields {
     private final List<Team> allTeams;
     private final List<TeamRole> allTeamRoles;
 
-    private final ComboBox<Division> division = new ComboBox<>("Управление");
-    private final ComboBox<Stream> stream = new ComboBox<>("Стрим");
-    private final ComboBox<Cluster> cluster = new ComboBox<>("Кластер");
-    private final ComboBox<Team> team = new ComboBox<>("Команда");
-    private final ComboBox<TeamRole> teamRole = new ComboBox<>("Роль в команде");
+    private final ComboBox<Division> division = new ComboBox<>();
+    private final ComboBox<Stream> stream = new ComboBox<>();
+    private final ComboBox<Cluster> cluster = new ComboBox<>();
+    private final ComboBox<Team> team = new ComboBox<>();
+    private final ComboBox<TeamRole> teamRole = new ComboBox<>();
     private boolean loading;
 
     public OrgFilterFields(DivisionRepository divisions, StreamRepository streams,
@@ -59,6 +60,11 @@ public class OrgFilterFields {
             box.setClearButtonVisible(true);
             box.setPlaceholder("не выбран");
         }
+        division.getElement().setAttribute("aria-label", "Управление");
+        stream.getElement().setAttribute("aria-label", "Стрим");
+        cluster.getElement().setAttribute("aria-label", "Кластер");
+        team.getElement().setAttribute("aria-label", "Команда");
+        teamRole.getElement().setAttribute("aria-label", "Роль в команде");
 
         division.addValueChangeListener(e -> {
             if (!loading && e.isFromClient()) {
@@ -81,29 +87,29 @@ public class OrgFilterFields {
         return Arrays.asList(division, stream, cluster, team, teamRole);
     }
 
-    /** Returns the filter fields arranged as a vertical tree: Управление → Стрим → Кластер → Команда → Роль. */
+    /** Returns the filter fields as a photo-style card, one field per line. */
     public Div getTreeComponent() {
-        Div roleNode = treeNode(teamRole, null);
-        Div teamNode = treeNode(team, roleNode);
-        Div clusterNode = treeNode(cluster, teamNode);
-        Div streamNode = treeNode(stream, clusterNode);
-        Div divisionNode = treeNode(division, streamNode);
-        divisionNode.addClassName("org-tree-root");
-        Div tree = new Div(divisionNode);
-        tree.addClassName("org-tree");
-        tree.setWidthFull();
-        return tree;
+        Div card = new Div();
+        card.addClassName("org-tree");
+        card.addClassName("org-card");
+        card.add(row("Управление", division));
+        card.add(row("Стрим", stream));
+        card.add(row("Кластер", cluster));
+        card.add(row("Команда", team));
+        card.add(row("Роль в команде", teamRole));
+        return card;
     }
 
-    private static Div treeNode(Component field, Div child) {
-        Div node = new Div(field);
-        node.addClassName("org-tree-node");
-        if (child != null) {
-            Div children = new Div(child);
-            children.addClassName("org-tree-children");
-            node.add(children);
-        }
-        return node;
+    private static Div row(String label, Component field) {
+        Div row = new Div();
+        row.addClassName("org-row");
+        Span l = new Span(label);
+        l.addClassName("org-label");
+        Div value = new Div(field);
+        value.addClassName("org-value");
+        value.addClassName("org-field");
+        row.add(l, value);
+        return row;
     }
 
     public Division getDivision() {
