@@ -247,6 +247,7 @@ public class DataInitializer implements CommandLineRunner {
         migrateUserOrgLinks();
         ensureAppRoleNotNull();
         normalizeTaskArchiveColumn();
+        ensureNotificationEventsTable();
         AppUser admin = userRepository.findByUsername(adminUsername).orElse(null);
         if (admin == null) {
             String password = adminPassword == null || adminPassword.isBlank()
@@ -660,6 +661,26 @@ public class DataInitializer implements CommandLineRunner {
             log.info("Создан демо-пользователь '{}' ({})", username, role.getLabel());
             return u;
         });
+    }
+
+    /** Creates the outgoing notification events table used by the notification app. */
+    private void ensureNotificationEventsTable() {
+        try {
+            jdbcTemplate.execute("CREATE TABLE IF NOT EXISTS notification_events ("
+                    + "id bigserial PRIMARY KEY, "
+                    + "assignee_login varchar(100) NOT NULL, "
+                    + "assignee_email varchar(200), "
+                    + "message text NOT NULL, "
+                    + "sent_at timestamp NOT NULL DEFAULT now())");
+            jdbcTemplate.execute("COMMENT ON TABLE notification_events IS 'События для приложения нотификаций'");
+            jdbcTemplate.execute("COMMENT ON COLUMN notification_events.id IS 'Идентификатор события'");
+            jdbcTemplate.execute("COMMENT ON COLUMN notification_events.assignee_login IS 'Логин исполнителя'");
+            jdbcTemplate.execute("COMMENT ON COLUMN notification_events.assignee_email IS 'Email исполнителя'");
+            jdbcTemplate.execute("COMMENT ON COLUMN notification_events.message IS 'Текст уведомления'");
+            jdbcTemplate.execute("COMMENT ON COLUMN notification_events.sent_at IS 'Дата отправки'");
+        } catch (Exception e) {
+            log.debug("Не удалось создать таблицу notification_events: {}", e.getMessage());
+        }
     }
 
     /** Ensures old task rows and the DB column have a concrete non-null archive flag. */

@@ -35,15 +35,24 @@ public class TaskService {
     private final TaskCommentRepository comments;
     private final StreamRepository streamRepository;
     private final UserOrgLinkRepository orgLinkRepository;
+    private final NotificationEventService notificationEvents;
 
     public TaskService(TaskRepository repository, AppUserRepository users,
                        TaskCommentRepository comments, StreamRepository streamRepository,
-                       UserOrgLinkRepository orgLinkRepository) {
+                       UserOrgLinkRepository orgLinkRepository,
+                       NotificationEventService notificationEvents) {
         this.repository = repository;
         this.users = users;
         this.comments = comments;
         this.streamRepository = streamRepository;
         this.orgLinkRepository = orgLinkRepository;
+        this.notificationEvents = notificationEvents;
+    }
+
+    /** Human-readable task reference used in notification texts. */
+    private static String taskRef(Task task) {
+        Object number = task.getNumber() == null ? task.getId() : task.getNumber();
+        return "№" + number + " «" + (task.getTitle() == null ? "" : task.getTitle()) + "»";
     }
 
     private static boolean sameUser(AppUser a, AppUser b) {
@@ -323,6 +332,8 @@ public class TaskService {
         task.setCreatedBy(creator);
         Task saved = repository.save(task);
         Task persisted = repository.findById(saved.getId()).orElse(saved);
+        notificationEvents.notifyAssignee(persisted, creator,
+                "Вам назначена задача " + taskRef(persisted));
         return persisted;
     }
 
@@ -338,6 +349,9 @@ public class TaskService {
                             && !canReopenCompleted(user)) {
                         return false;
                     }
+                    TaskStatus oldStatus = t.getStatus();
+                    AppUser oldAssignee = t.getAssignee();
+                    Long oldAssigneeId = oldAssignee == null ? null : oldAssignee.getId();
                     Long oldParentId = t.getParent() == null ? null : t.getParent().getId();
                     t.setTitle(changes.getTitle());
                     t.setDescription(changes.getDescription());
@@ -355,6 +369,15 @@ public class TaskService {
                     t.setAssignee(changes.getAssignee());
                     t.setParent(changes.getParent());
                     repository.save(t);
+                    Long newAssigneeId = t.getAssignee() == null ? null : t.getAssignee().getId();
+                    if (newAssigneeId != null && !newAssigneeId.equals(oldAssigneeId)) {
+                        notificationEvents.notifyAssignee(t, user, (oldAssigneeId != null
+                                ? "Вам переназначена задача " : "Вам назначена задача ") + taskRef(t));
+                    }
+                    if (oldStatus != t.getStatus() && t.getStatus() != null) {
+                        notificationEvents.notifyAssignee(t, user,
+                                "Статус задачи " + taskRef(t) + " изменён на «" + t.getStatus().getLabel() + "»");
+                    }
                     Long newParentId = t.getParent() == null ? null : t.getParent().getId();
                     if (t.isDone()) {
                         completeParentChain(newParentId);
@@ -374,7 +397,13 @@ public class TaskService {
         if (task == null || task.getId() == null || !isArchivable(task, user)) {
             return false;
         }
-        return setArchivedTree(task.getId(), true);
+        boolean archived = setArchivedTree(task.getId(), true);
+        if (archived) {
+            Task persisted = repository.findById(task.getId()).orElse(task);
+            notificationEvents.notifyAssignee(persisted, user,
+                    "Задача " + taskRef(persisted) + " перенесена в архив");
+        }
+        return archived;
     }
 
     /** Restores the archived root task and all its subtasks back to the active task list. */
@@ -382,7 +411,13 @@ public class TaskService {
         if (task == null || task.getId() == null || !canRestore(task, user)) {
             return false;
         }
-        return setArchivedTree(task.getId(), false);
+        boolean restored = setArchivedTree(task.getId(), false);
+        if (restored) {
+            Task persisted = repository.findById(task.getId()).orElse(task);
+            notificationEvents.notifyAssignee(persisted, user,
+                    "Задача " + taskRef(persisted) + " возвращена из архива");
+        }
+        return restored;
     }
 
     private boolean setArchivedTree(Long rootId, boolean archived) {
@@ -505,7 +540,10 @@ public class TaskService {
         comment.setAuthor(author);
         comment.setText(text.trim());
         comment.setCreatedAt(LocalDateTime.now());
-        return comments.save(comment);
+        TaskComment saved = comments.save(comment);
+        notificationEvents.notifyAssignee(persisted, author,
+                "Новый комментарий к задаче " + taskRef(persisted) + ": " + comment.getText());
+        return saved;
     }
 
     public boolean changeStatus(Task task, TaskStatus status, AppUser user) {
@@ -517,6 +555,7 @@ public class TaskService {
             if (wasDone && status != TaskStatus.DONE && !canReopenCompleted(user)) {
                 return false;
             }
+            TaskStatus oldStatus = t.getStatus();
             t.setStatus(status);
             if (status == TaskStatus.DONE) {
                 if (!wasDone || t.getCompletedAt() == null) {
@@ -526,6 +565,10 @@ public class TaskService {
                 t.setCompletedAt(null);
             }
             repository.save(t);
+            if (oldStatus != status) {
+                notificationEvents.notifyAssignee(t, user,
+                        "Статус задачи " + taskRef(t) + " изменён на «" + status.getLabel() + "»");
+            }
             if (status == TaskStatus.DONE) {
                 completeParentChain(t.getParent() == null ? null : t.getParent().getId());
             } else if (wasDone) {
