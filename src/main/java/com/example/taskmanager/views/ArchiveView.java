@@ -276,10 +276,10 @@ public class ArchiveView extends BaseView {
             if (!service.canRestore(task, currentUsers.get())) {
                 return new Span("");
             }
-            Button restore = new Button(restoreIcon());
-            restore.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_SMALL);
-            restore.addClassName("app-ghost");
+            Div restore = new Div(restoreIcon());
             restore.addClassName("restore-btn");
+            restore.getElement().setAttribute("role", "button");
+            restore.getElement().setAttribute("tabindex", "0");
             restore.getElement().setAttribute("title", "Вернуть из архива");
             restore.getElement().setAttribute("aria-label", "Вернуть из архива");
             restore.addClickListener(e -> {
@@ -444,18 +444,18 @@ public class ArchiveView extends BaseView {
         }
     }
 
-    /** Archive box with a circular return arrow, matching the archive restore action. */
+    /** Archive box with an upward extraction arrow (unarchive/restore action). */
     private static Span restoreIcon() {
         Span icon = new Span();
         icon.addClassName("restore-icon");
         icon.getElement().setProperty("innerHTML",
-                "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" aria-hidden=\"true\">"
-                        + "<path d=\"M18.9 6.2A9 9 0 1 1 13.6 3.1\" fill=\"none\""
-                        + " stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\"/>"
-                        + "<path d=\"M16.8 3.9 12.9 0.7 12.5 5.5Z\" fill=\"currentColor\"/>"
-                        + "<rect x=\"7.5\" y=\"8.3\" width=\"9\" height=\"2.5\" rx=\"0.6\" fill=\"currentColor\"/>"
-                        + "<rect x=\"8.3\" y=\"10.8\" width=\"7.4\" height=\"6.5\" rx=\"0.6\" fill=\"currentColor\"/>"
-                        + "<rect x=\"10.1\" y=\"12.9\" width=\"3.8\" height=\"1.5\" rx=\"0.75\""
+                "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 28 28\" aria-hidden=\"true\">"
+                        + "<path d=\"M14 0.8 19.8 7.0 16.0 7.0 16.0 11.4 12.0 11.4 12.0 7.0 8.2 7.0Z\""
+                        + " fill=\"currentColor\"/>"
+                        + "<rect x=\"4\" y=\"12.4\" width=\"20\" height=\"3.2\" rx=\"0.7\" fill=\"currentColor\"/>"
+                        + "<rect x=\"5.8\" y=\"15.6\" width=\"16.4\" height=\"10.4\" rx=\"0.7\""
+                        + " fill=\"currentColor\"/>"
+                        + "<rect x=\"10.4\" y=\"18.4\" width=\"7.2\" height=\"2.2\" rx=\"1\""
                         + " fill=\"var(--lumo-base-color, #0f172a)\"/>"
                         + "</svg>");
         return icon;

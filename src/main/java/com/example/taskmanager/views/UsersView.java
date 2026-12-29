@@ -142,9 +142,11 @@ public class UsersView extends BaseView {
             if (!userScope.canManageUser(currentUsers.get(), u)) {
                 return new Span("—");
             }
-            Button edit = new Button("Изменить");
-            edit.addThemeVariants(ButtonVariant.LUMO_SMALL);
-            edit.addClassName("app-action-btn");
+            Button edit = new Button(new Icon(VaadinIcon.EDIT));
+            edit.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_SMALL);
+            edit.addClassName("app-ghost");
+            edit.getElement().setAttribute("title", "Изменить");
+            edit.getElement().setAttribute("aria-label", "Изменить");
             edit.addClickListener(e -> openEditor(u));
             return edit;
         }).setHeader("").setAutoWidth(true).setFlexGrow(0);
@@ -268,9 +270,11 @@ public class UsersView extends BaseView {
             }
             for (UserOrgLink link : links) {
                 Div card = OrgLinkCell.card(link);
-                Button editLink = new Button("Изменить");
-                editLink.addThemeVariants(ButtonVariant.LUMO_SMALL);
-                editLink.addClassName("app-action-btn");
+                Button editLink = new Button(new Icon(VaadinIcon.EDIT));
+                editLink.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_SMALL);
+                editLink.addClassName("app-ghost");
+                editLink.getElement().setAttribute("title", "Изменить");
+                editLink.getElement().setAttribute("aria-label", "Изменить");
                 editLink.addClickListener(ev -> openLinkEditor(link, links, refreshLinksHolder[0]));
                 Button removeLink = new Button("Удалить");
                 removeLink.addThemeVariants(ButtonVariant.LUMO_SMALL);

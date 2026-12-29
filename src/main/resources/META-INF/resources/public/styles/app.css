@@ -1131,40 +1131,45 @@ vaadin-combo-box.status-combo-done::part(input-field) {
   border-color: color-mix(in srgb, #22c55e 42%, transparent);
 }
 
-/* Archive restore action: soft circular unarchive/return icon in accent green */
-vaadin-button.restore-btn {
-  color: light-dark(#15803d, #4ade80) !important;
-  width: 30px;
-  height: 30px;
-  min-width: 30px;
-  padding: 0 !important;
-  border-radius: 50% !important;
-  background: color-mix(in srgb, light-dark(#15803d, #4ade80) 14%, transparent) !important;
-  border: 1px solid color-mix(in srgb, light-dark(#15803d, #4ade80) 38%, transparent) !important;
+/* Archive restore action: larger blue archive box with extraction arrow, like the reference icon */
+.restore-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  padding: 6px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  color: light-dark(#2f6fed, #79b0ff);
+  background: var(--app-surface);
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.15s ease;
 }
 
-vaadin-button.restore-btn:hover {
-  background: color-mix(in srgb, light-dark(#15803d, #4ade80) 24%, transparent) !important;
-}
-
-vaadin-button.restore-btn vaadin-icon {
-  color: inherit;
-  width: 17px;
-  height: 17px;
+.restore-btn:hover {
+  background: color-mix(in srgb, light-dark(#2f6fed, #79b0ff) 16%, var(--app-surface));
 }
 
 .restore-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 18px;
-  height: 18px;
+  width: 26px;
+  height: 26px;
   color: inherit;
   pointer-events: none;
 }
 
 .restore-icon svg {
   display: block;
-  width: 18px;
-  height: 18px;
+  width: 26px;
+  height: 26px;
+}
+
+/* Prevent stray overflow artifacts in the archive restore action cell */
+.app-table-card vaadin-grid-cell-content:has(.restore-btn) {
+  overflow: hidden;
+  background: var(--app-surface);
 }
