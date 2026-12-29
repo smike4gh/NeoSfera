@@ -28,7 +28,7 @@ public class UserOrgLink {
     private AppUser user;
 
     @ManyToOne(fetch = FetchType.EAGER)
-    @JoinColumn(name = "division_id")
+    @JoinColumn(name = "division_id", nullable = false)
     private Division division;
 
     @ManyToOne(fetch = FetchType.EAGER)
@@ -36,7 +36,7 @@ public class UserOrgLink {
     private Stream stream;
 
     @ManyToOne(fetch = FetchType.EAGER)
-    @JoinColumn(name = "cluster_id")
+    @JoinColumn(name = "cluster_id", nullable = false)
     private Cluster cluster;
 
     @ManyToOne(fetch = FetchType.EAGER)

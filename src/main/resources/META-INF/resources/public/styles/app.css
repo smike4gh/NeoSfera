@@ -765,3 +765,46 @@ vaadin-dialog::part(overlay) {
     overflow-x: auto;
   }
 }
+
+/* Org structure tree in the user link dialog */
+.org-tree {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 4px 0 2px;
+}
+
+.org-tree-node {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.org-tree-children {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-left: 10px;
+  margin-top: 8px;
+  padding-left: 20px;
+  border-left: 2px solid var(--app-border-strong);
+}
+
+.org-tree-children > .org-tree-node {
+  position: relative;
+}
+
+.org-tree-children > .org-tree-node::before {
+  content: "";
+  position: absolute;
+  left: -20px;
+  top: 22px;
+  width: 16px;
+  border-top: 2px solid var(--app-border-strong);
+}
+
+.org-tree-node vaadin-combo-box {
+  width: 100%;
+}

@@ -436,14 +436,9 @@ public class UsersView extends BaseView {
             onChanged.run();
         });
 
-        FormLayout form = new FormLayout();
-        form.setResponsiveSteps(new FormLayout.ResponsiveStep("0", 1),
-                new FormLayout.ResponsiveStep("520px", 2));
-        for (Component field : fields.getFields()) {
-            form.add(field);
-        }
-        form.add(error);
-        dialog.add(form, new HorizontalLayout(save, cancel));
+        Div treeWrapper = new Div(fields.getTreeComponent());
+        treeWrapper.setWidthFull();
+        dialog.add(treeWrapper, error, new HorizontalLayout(save, cancel));
         dialog.open();
     }
 

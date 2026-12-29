@@ -583,6 +583,12 @@ public class DataInitializer implements CommandLineRunner {
         }
         // Teams are linked to clusters only; the old direct stream column is removed.
         jdbcTemplate.execute("ALTER TABLE teams DROP COLUMN IF EXISTS stream_id");
+        try {
+            jdbcTemplate.execute("ALTER TABLE user_org_links ALTER COLUMN division_id SET NOT NULL");
+            jdbcTemplate.execute("ALTER TABLE user_org_links ALTER COLUMN cluster_id SET NOT NULL");
+        } catch (Exception e) {
+            log.warn("Не удалось сделать division_id/cluster_id обязательными: {}", e.getMessage());
+        }
         log.info("Оргструктура: управлений удалено={}, стримов обновлено={}, кластеров/заглушек обновлено={}, команд обновлено={}, связок обновлено={}",
                 extraDivisionIds.size(), streamsChanged, clustersChanged, teamsChanged, linksChanged);
     }

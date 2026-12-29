@@ -13,6 +13,7 @@ import com.example.taskmanager.repository.TeamRepository;
 import com.example.taskmanager.repository.TeamRoleRepository;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.combobox.ComboBox;
+import com.vaadin.flow.component.html.Div;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -22,7 +23,9 @@ import java.util.function.Function;
 
 /**
  * Five linked dictionary selectors of one user org link:
- * Управление → Стрим → Кластер → Команда + Роль в команде.
+ * Управление → Стрим → Кластер → Команда → Роль в команде.
+ * All fields are required; selection is strictly sequential: each next field
+ * becomes available only after the previous one is selected.
  */
 public class OrgFields {
 
@@ -43,6 +46,7 @@ public class OrgFields {
     private final List<Team> allowedTeams;
 
     private boolean loading;
+    private boolean readOnly;
 
     public OrgFields(DivisionRepository divisions, StreamRepository streams,
                      ClusterRepository clusters, TeamRepository teams,
@@ -68,35 +72,66 @@ public class OrgFields {
 
         for (ComboBox<?> box : Arrays.asList(division, stream, cluster, team, teamRole)) {
             box.setWidthFull();
-        }
-        // Управление и Кластер необязательны и могут быть пустыми.
-        division.setRequiredIndicatorVisible(false);
-        cluster.setRequiredIndicatorVisible(false);
-        division.setClearButtonVisible(true);
-        cluster.setClearButtonVisible(true);
-        for (ComboBox<?> box : Arrays.asList(stream, team, teamRole)) {
             box.setRequiredIndicatorVisible(true);
+            box.setClearButtonVisible(false);
         }
 
         division.addValueChangeListener(e -> {
-            if (!loading) {
+            if (!loading && e.isFromClient()) {
                 refreshStreams();
             }
         });
         stream.addValueChangeListener(e -> {
-            if (!loading) {
+            if (!loading && e.isFromClient()) {
                 refreshClusters();
             }
         });
         cluster.addValueChangeListener(e -> {
-            if (!loading) {
+            if (!loading && e.isFromClient()) {
                 refreshTeams();
             }
         });
+        team.addValueChangeListener(e -> {
+            if (!loading && e.isFromClient()) {
+                if (team.getValue() == null) {
+                    teamRole.clear();
+                }
+                updateEnabledState();
+            }
+        });
+        updateEnabledState();
     }
 
     public List<Component> getFields() {
         return Arrays.asList(division, stream, cluster, team, teamRole);
+    }
+
+    /**
+     * Returns the selectors arranged as a visual tree:
+     * Управление → Стрим → Кластер → Команда → Роль в команде.
+     */
+    public Div getTreeComponent() {
+        Div roleNode = treeNode(teamRole, null);
+        Div teamNode = treeNode(team, roleNode);
+        Div clusterNode = treeNode(cluster, teamNode);
+        Div streamNode = treeNode(stream, clusterNode);
+        Div divisionNode = treeNode(division, streamNode);
+        divisionNode.addClassName("org-tree-root");
+        Div tree = new Div(divisionNode);
+        tree.addClassName("org-tree");
+        tree.setWidthFull();
+        return tree;
+    }
+
+    private static Div treeNode(Component field, Div child) {
+        Div node = new Div(field);
+        node.addClassName("org-tree-node");
+        if (child != null) {
+            Div children = new Div(child);
+            children.addClassName("org-tree-children");
+            node.add(children);
+        }
+        return node;
     }
 
     /** Prefills the selectors from a link (or empty for a new one). */
@@ -126,6 +161,7 @@ public class OrgFields {
         teamRole.setItems(roleItems);
         teamRole.setValue(link == null ? null : match(roleItems, link.getTeamRole(), TeamRole::getId));
         loading = false;
+        updateEnabledState();
     }
 
     /** Copies the selected dictionary values onto the link. */
@@ -139,8 +175,14 @@ public class OrgFields {
 
     /** Returns a validation error text or null when all required values are selected. */
     public String validate() {
+        if (division.getValue() == null) {
+            return "Выберите управление";
+        }
         if (stream.getValue() == null) {
             return "Выберите стрим";
+        }
+        if (cluster.getValue() == null) {
+            return "Выберите кластер";
         }
         if (team.getValue() == null) {
             return "Выберите команду";
@@ -152,49 +194,69 @@ public class OrgFields {
     }
 
     public void setReadOnly(boolean readOnly) {
+        this.readOnly = readOnly;
         for (ComboBox<?> box : Arrays.asList(division, stream, cluster, team, teamRole)) {
             box.setReadOnly(readOnly);
-        }
-        division.setRequiredIndicatorVisible(false);
-        cluster.setRequiredIndicatorVisible(false);
-        for (ComboBox<?> box : Arrays.asList(stream, team, teamRole)) {
             box.setRequiredIndicatorVisible(!readOnly);
         }
+        updateEnabledState();
+    }
+
+    /** Enables only the next step of the chain: Управление → Стрим → Кластер → Команда → Роль. */
+    private void updateEnabledState() {
+        if (readOnly) {
+            for (ComboBox<?> box : Arrays.asList(division, stream, cluster, team, teamRole)) {
+                box.setEnabled(true);
+            }
+            return;
+        }
+        boolean hasDivision = division.getValue() != null;
+        boolean hasStream = hasDivision && stream.getValue() != null;
+        boolean hasCluster = hasStream && cluster.getValue() != null;
+        boolean hasTeam = hasCluster && team.getValue() != null;
+        division.setEnabled(true);
+        stream.setEnabled(hasDivision);
+        cluster.setEnabled(hasStream);
+        team.setEnabled(hasCluster);
+        teamRole.setEnabled(hasTeam);
     }
 
     // ---- cascading filters ----
 
     private void refreshStreams() {
-        List<Stream> items = filteredStreams(division.getValue());
         loading = true;
-        Stream current = stream.getValue();
+        List<Stream> items = filteredStreams(division.getValue());
         stream.setItems(items);
-        stream.setValue(match(items, current, Stream::getId));
+        stream.setValue(null);
+        cluster.setItems(List.of());
+        cluster.setValue(null);
+        team.setItems(List.of());
+        team.setValue(null);
+        teamRole.setValue(null);
         loading = false;
-        refreshClusters();
+        updateEnabledState();
     }
 
     private void refreshClusters() {
-        List<Cluster> items = filteredClusters(stream.getValue());
         loading = true;
-        Cluster current = cluster.getValue();
-        Cluster matched = match(items, current, Cluster::getId);
+        List<Cluster> items = filteredClusters(stream.getValue());
         cluster.setItems(items);
-        cluster.setValue(matched);
-        if (current != null && matched == null) {
-            team.clear();
-        }
+        cluster.setValue(null);
+        team.setItems(List.of());
+        team.setValue(null);
+        teamRole.setValue(null);
         loading = false;
-        refreshTeams();
+        updateEnabledState();
     }
 
     private void refreshTeams() {
-        List<Team> items = filteredTeams(stream.getValue(), cluster.getValue());
         loading = true;
-        Team current = team.getValue();
+        List<Team> items = filteredTeams(stream.getValue(), cluster.getValue());
         team.setItems(items);
-        team.setValue(match(items, current, Team::getId));
+        team.setValue(null);
+        teamRole.setValue(null);
         loading = false;
+        updateEnabledState();
     }
 
     private List<Division> allDivisions() {
@@ -255,10 +317,6 @@ public class OrgFields {
         return result;
     }
 
-    /**
-     * Teams of the selected cluster, or — when the stream has no cluster (e.g. КИБ, СМБ) —
-     * teams attached directly to the selected stream. Without stream/cluster filters all teams.
-     */
     private List<Team> filteredTeams(Stream s, Cluster c) {
         List<Team> result = new ArrayList<>();
         if (c != null && c.getId() != null) {
