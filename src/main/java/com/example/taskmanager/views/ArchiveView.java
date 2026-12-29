@@ -276,10 +276,10 @@ public class ArchiveView extends BaseView {
             if (!service.canRestore(task, currentUsers.get())) {
                 return new Span("");
             }
-            Div restore = new Div(restoreIcon());
+            Button restore = new Button(restoreIcon());
+            restore.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_SMALL);
+            restore.addClassName("app-ghost");
             restore.addClassName("restore-btn");
-            restore.getElement().setAttribute("role", "button");
-            restore.getElement().setAttribute("tabindex", "0");
             restore.getElement().setAttribute("title", "Вернуть из архива");
             restore.getElement().setAttribute("aria-label", "Вернуть из архива");
             restore.addClickListener(e -> {
@@ -444,20 +444,17 @@ public class ArchiveView extends BaseView {
         }
     }
 
-    /** Archive box with an upward extraction arrow (unarchive/restore action). */
+    /** Archive restore icon in the same solid glyph style as VaadinIcon.ARCHIVE, with an extraction arrow. */
     private static Span restoreIcon() {
         Span icon = new Span();
         icon.addClassName("restore-icon");
         icon.getElement().setProperty("innerHTML",
-                "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 28 28\" aria-hidden=\"true\">"
-                        + "<path d=\"M14 0.8 19.8 7.0 16.0 7.0 16.0 11.4 12.0 11.4 12.0 7.0 8.2 7.0Z\""
-                        + " fill=\"currentColor\"/>"
-                        + "<rect x=\"4\" y=\"12.4\" width=\"20\" height=\"3.2\" rx=\"0.7\" fill=\"currentColor\"/>"
-                        + "<rect x=\"5.8\" y=\"15.6\" width=\"16.4\" height=\"10.4\" rx=\"0.7\""
-                        + " fill=\"currentColor\"/>"
-                        + "<rect x=\"10.4\" y=\"18.4\" width=\"7.2\" height=\"2.2\" rx=\"1\""
-                        + " fill=\"var(--lumo-base-color, #0f172a)\"/>"
-                        + "</svg>");
+                "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" aria-hidden=\"true\">"
+                        + "<path d=\"M8 0 12.8 4.4H9.5V6.2H6.5V4.4H3.2Z\" fill=\"currentColor\"/>"
+                        + "<g transform=\"translate(0 5.8) scale(1 0.62)\" fill=\"currentColor\">"
+                        + "<path d=\"M0 1h16v3h-16v-3z\"/>"
+                        + "<path d=\"M1 5v11h14v-11h-14zM11 9h-6v-2h6v2z\"/>"
+                        + "</g></svg>");
         return icon;
     }
 

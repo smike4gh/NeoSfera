@@ -276,10 +276,12 @@ public class UsersView extends BaseView {
                 editLink.getElement().setAttribute("title", "Изменить");
                 editLink.getElement().setAttribute("aria-label", "Изменить");
                 editLink.addClickListener(ev -> openLinkEditor(link, links, refreshLinksHolder[0]));
-                Button removeLink = new Button("Удалить");
-                removeLink.addThemeVariants(ButtonVariant.LUMO_SMALL);
-                removeLink.addClassName("app-action-btn");
-                removeLink.addClassName("app-action-danger");
+                Button removeLink = new Button(new Icon(VaadinIcon.TRASH));
+                removeLink.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_SMALL);
+                removeLink.addClassName("app-ghost");
+                removeLink.addClassName("remove-link-btn");
+                removeLink.getElement().setAttribute("title", "Удалить");
+                removeLink.getElement().setAttribute("aria-label", "Удалить");
                 removeLink.addClickListener(ev -> {
                     if (link.getId() != null) {
                         removedLinkIds.add(link.getId());
