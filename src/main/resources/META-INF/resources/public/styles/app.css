@@ -1024,7 +1024,7 @@ vaadin-combo-box.status-combo-done::part(input-field) {
 
 /* Keep task table readable: wide table scrolls horizontally inside the card */
 .app-table-card vaadin-grid.tasks-grid {
-  min-width: 1514px;
+  min-width: 1456px;
 }
 
 .app-table-card vaadin-grid vaadin-button {
@@ -1039,4 +1039,17 @@ vaadin-combo-box.status-combo-done::part(input-field) {
 
 .task-actions vaadin-button {
   width: 100%;
+}
+/* Icon-only task actions (comment, edit, archive) in one column */
+.task-actions {
+  width: 100%;
+  gap: 2px !important;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.task-actions vaadin-button {
+  width: auto !important;
+  min-width: 0;
+  padding: 4px 6px !important;
 }

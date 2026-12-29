@@ -369,36 +369,37 @@ public class MainView extends BaseView {
                 .setWidth("185px").setFlexGrow(0);
 
         grid.addComponentColumn(task -> {
-            long count = service.commentCount(task);
-            Button btn = new Button(new Icon(VaadinIcon.COMMENT_O));
-            if (count > 0) {
-                btn.setText(String.valueOf(count));
-            }
-            btn.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_SMALL);
-            btn.addClassName("app-ghost");
-            btn.getElement().setAttribute("title", "Комментарии");
-            btn.getElement().setAttribute("aria-label", count > 0
-                    ? "Комментарии (" + count + ")" : "Комментарии");
-            btn.addClickListener(e -> openComments(task, user));
-            return btn;
-        }).setHeader("").setWidth("58px").setFlexGrow(0);
-
-        grid.addComponentColumn(task -> {
-            VerticalLayout actions = new VerticalLayout();
+            HorizontalLayout actions = new HorizontalLayout();
             actions.addClassName("task-actions");
             actions.setPadding(false);
             actions.setSpacing(false);
+            long count = service.commentCount(task);
+            Button comment = new Button(new Icon(VaadinIcon.COMMENT_O));
+            if (count > 0) {
+                comment.setText(String.valueOf(count));
+            }
+            comment.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_SMALL);
+            comment.addClassName("app-ghost");
+            comment.getElement().setAttribute("title", "Комментарии");
+            comment.getElement().setAttribute("aria-label", count > 0
+                    ? "Комментарии (" + count + ")" : "Комментарии");
+            comment.addClickListener(e -> openComments(task, user));
+            actions.add(comment);
             if (service.canEdit(task, user)) {
-                Button edit = new Button("Изменить");
-                edit.addThemeVariants(ButtonVariant.LUMO_SMALL);
-                edit.addClassName("app-action-btn");
+                Button edit = new Button(new Icon(VaadinIcon.EDIT));
+                edit.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_SMALL);
+                edit.addClassName("app-ghost");
+                edit.getElement().setAttribute("title", "Изменить");
+                edit.getElement().setAttribute("aria-label", "Изменить");
                 edit.addClickListener(e -> openTaskDialog(task, user));
                 actions.add(edit);
             }
             if (service.isArchivable(task, user)) {
-                Button archive = new Button("В архив");
-                archive.addThemeVariants(ButtonVariant.LUMO_SMALL);
-                archive.addClassName("app-action-btn");
+                Button archive = new Button(new Icon(VaadinIcon.ARCHIVE));
+                archive.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_SMALL);
+                archive.addClassName("app-ghost");
+                archive.getElement().setAttribute("title", "В архив");
+                archive.getElement().setAttribute("aria-label", "В архив");
                 archive.addClickListener(e -> {
                     service.archive(task, user);
                     refresh(currentUsers.get());
