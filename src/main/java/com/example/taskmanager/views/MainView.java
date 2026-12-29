@@ -188,7 +188,7 @@ public class MainView extends BaseView {
         grid.addColumn(t -> t.getNumber() == null ? "" : t.getNumber())
                 .setHeader("№").setSortable(true)
                 .setComparator(t -> t.getNumber() == null ? Long.MAX_VALUE : t.getNumber())
-                .setWidth("55px").setFlexGrow(0);
+                .setWidth("72px").setFlexGrow(0);
 
         grid.addComponentColumn(task -> {
             boolean canChange = service.canChangeStatus(task, user)
@@ -299,10 +299,16 @@ public class MainView extends BaseView {
         }).setHeader("Прогресс").setWidth("104px").setFlexGrow(0);
 
         grid.addComponentColumn(task -> {
-            Span badge = new Span(task.getPriority().getLabel());
-            badge.addClassName("badge");
-            badge.addClassName(priorityBadgeClass(task.getPriority()));
-            return badge;
+            Priority priority = task.getPriority() == null ? Priority.MEDIUM : task.getPriority();
+            String label = priority.getLabel();
+            Span icon = new Span(label.substring(0, 1));
+            icon.addClassName("priority-icon");
+            icon.addClassName(priorityIconClass(priority));
+            icon.getElement().setAttribute("title", label);
+            icon.getElement().setAttribute("aria-label", label);
+            Div box = new Div(icon);
+            box.getStyle().set("display", "flex").set("justify-content", "center");
+            return box;
         }).setHeader("Приоритет").setSortable(true)
                 .setComparator(t -> t.getPriority().ordinal()).setWidth("126px").setFlexGrow(0);
 
@@ -1034,6 +1040,20 @@ public class MainView extends BaseView {
                 return "badge-in-progress";
             default:
                 return "badge-assigned";
+        }
+    }
+
+    private static String priorityIconClass(Priority priority) {
+        if (priority == null) {
+            return "priority-icon-medium";
+        }
+        switch (priority) {
+            case HIGH:
+                return "priority-icon-high";
+            case LOW:
+                return "priority-icon-low";
+            default:
+                return "priority-icon-medium";
         }
     }
 
