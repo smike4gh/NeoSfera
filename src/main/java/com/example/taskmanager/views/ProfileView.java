@@ -5,12 +5,18 @@ import com.example.taskmanager.model.AppUser;
 import com.example.taskmanager.model.Role;
 import com.example.taskmanager.model.UserOrgLink;
 import com.example.taskmanager.repository.AppUserRepository;
+import com.example.taskmanager.repository.ClusterRepository;
+import com.example.taskmanager.repository.DivisionRepository;
+import com.example.taskmanager.repository.StreamRepository;
+import com.example.taskmanager.repository.TeamRepository;
+import com.example.taskmanager.repository.TeamRoleRepository;
 import com.example.taskmanager.repository.UserOrgLinkRepository;
 import com.example.taskmanager.service.CurrentUserService;
 import com.example.taskmanager.service.NotificationHub;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.formlayout.FormLayout;
+import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
@@ -33,6 +39,11 @@ public class ProfileView extends BaseView {
     private final PasswordEncoder passwordEncoder;
     private final CurrentUserService currentUsers;
     private final UserOrgLinkRepository userOrgLinks;
+    private final DivisionRepository divisions;
+    private final StreamRepository streams;
+    private final ClusterRepository clusters;
+    private final TeamRepository teams;
+    private final TeamRoleRepository teamRoles;
 
     private final TextField fullName = new TextField("ФИО");
     private final TextField email = new TextField("Электронная почта");
@@ -47,13 +58,21 @@ public class ProfileView extends BaseView {
 
     public ProfileView(AppUserRepository users, PasswordEncoder passwordEncoder,
                        CurrentUserService currentUsers, BuildInfo buildInfo,
-                       UserOrgLinkRepository userOrgLinks, NotificationHub notificationHub) {
+                       UserOrgLinkRepository userOrgLinks, DivisionRepository divisions,
+                       StreamRepository streams, ClusterRepository clusters,
+                       TeamRepository teams, TeamRoleRepository teamRoles,
+                       NotificationHub notificationHub) {
         super(currentUsers, buildInfo, notificationHub);
         getStyle().set("max-width", "1140px");
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.currentUsers = currentUsers;
         this.userOrgLinks = userOrgLinks;
+        this.divisions = divisions;
+        this.streams = streams;
+        this.clusters = clusters;
+        this.teams = teams;
+        this.teamRoles = teamRoles;
 
         add(buildTopBar(ProfileView.class));
         add(buildPageHeading("Профиль", "Личные данные, доступы и безопасность аккаунта"));
@@ -125,7 +144,35 @@ public class ProfileView extends BaseView {
         linksTitle.addClassName("app-card-title");
         Span linksHint = new Span("Изменение связок оргструктуры — в разделе «Пользователи»");
         linksHint.addClassName("app-card-hint");
-        linksCard.add(linksTitle, OrgLinkCell.create(links), linksHint);
+        VerticalLayout linksTreeList = new VerticalLayout();
+        linksTreeList.addClassName("org-profile-tree-list");
+        linksTreeList.setPadding(false);
+        linksTreeList.setSpacing(false);
+        if (links.isEmpty()) {
+            Span none = new Span("Связки не указаны");
+            none.addClassName("app-card-hint");
+            linksTreeList.add(none);
+        } else {
+            for (int i = 0; i < links.size(); i++) {
+                if (links.size() > 1) {
+                    Span linkTitle = new Span("Связка " + (i + 1));
+                    linkTitle.addClassName("org-profile-link-title");
+                    linksTreeList.add(linkTitle);
+                }
+                OrgFields fields = new OrgFields(divisions, streams, clusters, teams, teamRoles);
+                fields.setLink(links.get(i));
+                fields.setReadOnly(true);
+                Div tree = fields.getTreeComponent();
+                tree.addClassName("org-tree-readonly");
+                linksTreeList.add(tree);
+                if (i < links.size() - 1) {
+                    Div separator = new Div();
+                    separator.addClassName("org-profile-link-sep");
+                    linksTreeList.add(separator);
+                }
+            }
+        }
+        linksCard.add(linksTitle, linksTreeList, linksHint);
 
         // ----- Смена пароля -----
         currentPassword.setWidthFull();

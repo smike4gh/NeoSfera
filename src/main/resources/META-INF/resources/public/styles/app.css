@@ -808,3 +808,33 @@ vaadin-dialog::part(overlay) {
 .org-tree-node vaadin-combo-box {
   width: 100%;
 }
+
+/* Read-only org structure tree in Profile */
+.org-profile-tree-list {
+  width: 100%;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.org-profile-link-title {
+  margin-top: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--app-muted);
+}
+
+.org-profile-link-sep {
+  width: 100%;
+  margin: 12px 0 4px;
+  border-top: 1px dashed var(--app-border);
+}
+
+.org-tree-readonly {
+  pointer-events: none;
+}
+
+.org-profile-tree-list vaadin-combo-box {
+  width: 100%;
+}
