@@ -1024,9 +1024,19 @@ vaadin-combo-box.status-combo-done::part(input-field) {
 
 /* Keep task table readable: wide table scrolls horizontally inside the card */
 .app-table-card vaadin-grid.tasks-grid {
-  min-width: 1600px;
+  min-width: 1514px;
 }
 
 .app-table-card vaadin-grid vaadin-button {
   white-space: nowrap;
+}
+
+.task-actions {
+  width: 100%;
+  gap: 4px !important;
+  align-items: stretch;
+}
+
+.task-actions vaadin-button {
+  width: 100%;
 }

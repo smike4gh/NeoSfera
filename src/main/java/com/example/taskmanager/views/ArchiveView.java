@@ -78,11 +78,14 @@ public class ArchiveView extends BaseView {
             box.addClassName("assignee-cell");
             Span title = new Span(task.getTitle());
             title.addClassName("assignee-name");
+            title.getElement().setAttribute("title", task.getTitle() == null ? "" : task.getTitle());
             box.add(title);
             if (task.getDescription() != null && !task.getDescription().isBlank()) {
-                Span desc = new Span(task.getDescription().length() > 120
-                        ? task.getDescription().substring(0, 120) + "…" : task.getDescription());
+                String fullDesc = task.getDescription().trim();
+                Span desc = new Span(fullDesc.length() > 120
+                        ? fullDesc.substring(0, 120) + "…" : fullDesc);
                 desc.addClassName("assignee-role");
+                desc.getElement().setAttribute("title", fullDesc);
                 box.add(desc);
             }
             return box;

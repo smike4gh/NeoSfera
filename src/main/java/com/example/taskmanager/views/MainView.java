@@ -230,6 +230,7 @@ public class MainView extends BaseView {
             }
             Span title = new Span(task.getTitle());
             title.addClassName("task-title");
+            title.getElement().setAttribute("title", task.getTitle() == null ? "" : task.getTitle());
             if (task.isDone()) {
                 title.getStyle().set("text-decoration", "line-through")
                         .set("color", "var(--lumo-secondary-text-color)");
@@ -266,6 +267,7 @@ public class MainView extends BaseView {
                 String text = task.getDescription().trim();
                 Span desc = new Span(text.length() > 120 ? text.substring(0, 120) + "…" : text);
                 desc.addClassName("task-desc");
+                desc.getElement().setAttribute("title", text);
                 desc.getStyle()
                         .set("font-size", "var(--lumo-font-size-xs)")
                         .set("color", "var(--lumo-secondary-text-color)");
@@ -336,8 +338,10 @@ public class MainView extends BaseView {
             box.addClassName("assignee-cell");
             Span name = new Span(assignee.displayName());
             name.addClassName("assignee-name");
+            name.getElement().setAttribute("title", assignee.displayName());
             Span teamRole = new Span(assigneeTeamRoles(assignee));
             teamRole.addClassName("assignee-role");
+            teamRole.getElement().setAttribute("title", teamRole.getText());
             box.add(name, teamRole);
             return box;
         }).setHeader("Исполнитель").setSortable(true)
@@ -349,12 +353,20 @@ public class MainView extends BaseView {
             if (creator == null) {
                 return new Span("—");
             }
+            Div box = new Div();
+            box.addClassName("assignee-cell");
             Span name = new Span(creator.displayName());
             name.addClassName("assignee-name");
-            return name;
+            name.getElement().setAttribute("title", creator.displayName());
+            String creatorTeamRole = assigneeTeamRoles(creator);
+            Span teamRole = new Span(creatorTeamRole);
+            teamRole.addClassName("assignee-role");
+            teamRole.getElement().setAttribute("title", creatorTeamRole);
+            box.add(name, teamRole);
+            return box;
         }).setHeader("Инициатор").setSortable(true)
                 .setComparator(t -> t.getCreatedBy() == null ? "" : t.getCreatedBy().displayName())
-                .setWidth("175px").setFlexGrow(0);
+                .setWidth("185px").setFlexGrow(0);
 
         grid.addComponentColumn(task -> {
             long count = service.commentCount(task);
@@ -372,29 +384,29 @@ public class MainView extends BaseView {
         }).setHeader("").setWidth("58px").setFlexGrow(0);
 
         grid.addComponentColumn(task -> {
-            if (!service.canEdit(task, user)) {
-                return new Span("");
+            VerticalLayout actions = new VerticalLayout();
+            actions.addClassName("task-actions");
+            actions.setPadding(false);
+            actions.setSpacing(false);
+            if (service.canEdit(task, user)) {
+                Button edit = new Button("Изменить");
+                edit.addThemeVariants(ButtonVariant.LUMO_SMALL);
+                edit.addClassName("app-action-btn");
+                edit.addClickListener(e -> openTaskDialog(task, user));
+                actions.add(edit);
             }
-            Button edit = new Button("Изменить");
-            edit.addThemeVariants(ButtonVariant.LUMO_SMALL);
-            edit.addClassName("app-action-btn");
-            edit.addClickListener(e -> openTaskDialog(task, user));
-            return edit;
-        }).setHeader("").setWidth("108px").setFlexGrow(0);
-
-        grid.addComponentColumn(task -> {
-            if (!service.isArchivable(task, user)) {
-                return new Span("");
+            if (service.isArchivable(task, user)) {
+                Button archive = new Button("В архив");
+                archive.addThemeVariants(ButtonVariant.LUMO_SMALL);
+                archive.addClassName("app-action-btn");
+                archive.addClickListener(e -> {
+                    service.archive(task, user);
+                    refresh(currentUsers.get());
+                });
+                actions.add(archive);
             }
-            Button archive = new Button("В архив");
-            archive.addThemeVariants(ButtonVariant.LUMO_SMALL);
-            archive.addClassName("app-action-btn");
-            archive.addClickListener(e -> {
-                service.archive(task, user);
-                refresh(currentUsers.get());
-            });
-            return archive;
-        }).setHeader("").setWidth("112px").setFlexGrow(0);
+            return actions;
+        }).setHeader("").setWidth("126px").setFlexGrow(0);
 
         return grid;
     }
