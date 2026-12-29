@@ -195,11 +195,6 @@ body {
   background: var(--app-surface-3) !important;
 }
 
-.app-icon-btn.notifications-on {
-  color: var(--app-accent) !important;
-  border-color: color-mix(in srgb, var(--app-accent) 50%, var(--app-border)) !important;
-  background: var(--app-accent-soft) !important;
-}
 
 /* ---------- Page heading / cards ---------- */
 
@@ -1024,7 +1019,7 @@ vaadin-combo-box.status-combo-done::part(input-field) {
 
 /* Keep task table readable: wide table scrolls horizontally inside the card */
 .app-table-card vaadin-grid.tasks-grid {
-  min-width: 1350px;
+  min-width: 1372px;
 }
 
 .app-table-card vaadin-grid vaadin-button {

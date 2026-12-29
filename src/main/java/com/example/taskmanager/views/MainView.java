@@ -13,7 +13,6 @@ import com.example.taskmanager.repository.StreamRepository;
 import com.example.taskmanager.repository.TeamRepository;
 import com.example.taskmanager.repository.TeamRoleRepository;
 import com.example.taskmanager.service.CurrentUserService;
-import com.example.taskmanager.service.NotificationHub;
 import com.example.taskmanager.service.TaskService;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.button.Button;
@@ -91,8 +90,8 @@ public class MainView extends BaseView {
     public MainView(TaskService service, CurrentUserService currentUsers, BuildInfo buildInfo,
                     DivisionRepository divisionRepo, StreamRepository streamRepo,
                     ClusterRepository clusterRepo, TeamRepository teamRepo,
-                    TeamRoleRepository teamRoleRepo, NotificationHub notificationHub) {
-        super(currentUsers, buildInfo, notificationHub);
+                    TeamRoleRepository teamRoleRepo) {
+        super(currentUsers, buildInfo);
         this.service = service;
         this.currentUsers = currentUsers;
         this.divisionRepo = divisionRepo;
@@ -221,7 +220,7 @@ public class MainView extends BaseView {
                 });
             }
             return statusButton;
-        }).setHeader("Статус").setWidth("74px").setFlexGrow(0);
+        }).setHeader("Статус").setWidth("96px").setFlexGrow(0);
 
         grid.addComponentColumn(task -> {
             Div box = new Div();
@@ -1002,9 +1001,9 @@ public class MainView extends BaseView {
         }
         switch (status) {
             case DONE:
-                return VaadinIcon.CHECK_CIRCLE;
+                return VaadinIcon.CHECK;
             case IN_PROGRESS:
-                return VaadinIcon.PLAY_CIRCLE;
+                return VaadinIcon.HAMMER;
             default:
                 return VaadinIcon.CLOCK;
         }

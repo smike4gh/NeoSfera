@@ -4,10 +4,8 @@ import com.example.taskmanager.config.BuildInfo;
 import com.example.taskmanager.model.AppUser;
 import com.example.taskmanager.model.ThemeMode;
 import com.example.taskmanager.service.CurrentUserService;
-import com.example.taskmanager.service.NotificationHub;
 import com.vaadin.flow.component.AttachEvent;
 import com.vaadin.flow.component.Component;
-import com.vaadin.flow.component.DetachEvent;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
@@ -30,14 +28,11 @@ import org.springframework.security.web.authentication.logout.SecurityContextLog
 public abstract class BaseView extends VerticalLayout {
 
     private final CurrentUserService baseUsers;
-    private final NotificationHub notificationHub;
     private final String appVersion;
     private final String buildDate;
-    private Long attachedUserId;
 
-    protected BaseView(CurrentUserService baseUsers, BuildInfo buildInfo, NotificationHub notificationHub) {
+    protected BaseView(CurrentUserService baseUsers, BuildInfo buildInfo) {
         this.baseUsers = baseUsers;
-        this.notificationHub = notificationHub;
         this.appVersion = buildInfo == null || buildInfo.getVersion() == null ? "" : buildInfo.getVersion();
         this.buildDate = buildInfo == null || buildInfo.getBuildDate() == null ? "" : buildInfo.getBuildDate();
         addClassName("app-root");
@@ -52,85 +47,6 @@ public abstract class BaseView extends VerticalLayout {
     protected void onAttach(AttachEvent attachEvent) {
         super.onAttach(attachEvent);
         applySavedTheme(attachEvent.getUI());
-        installNotificationScript(attachEvent.getUI());
-        AppUser me = baseUsers == null ? null : baseUsers.get();
-        attachedUserId = me == null ? null : me.getId();
-        if (notificationHub != null && attachedUserId != null) {
-            notificationHub.register(attachedUserId, attachEvent.getUI(), this);
-        }
-    }
-
-    @Override
-    protected void onDetach(DetachEvent detachEvent) {
-        if (notificationHub != null) {
-            notificationHub.unregister(attachedUserId, this);
-        }
-        attachedUserId = null;
-        super.onDetach(detachEvent);
-    }
-
-    /** Installs client-side helpers for toggling and showing browser notifications. */
-    private void installNotificationScript(UI ui) {
-        if (ui == null) {
-            return;
-        }
-        ui.getPage().executeJs(
-                "window.notificationsKey = 'neosfera_notifications_' + $0;"
-                        + "window.isTaskNotificationsEnabled = function() {"
-                        + "  if (!('Notification' in window)) return false;"
-                        + "  if (Notification.permission !== 'granted') return false;"
-                        + "  var v = null;"
-                        + "  try { v = localStorage.getItem(window.notificationsKey); } catch (e) {}"
-                        + "  return v === null || v === 'on';"
-                        + "};"
-                        + "window.applyTaskNotificationState = function() {"
-                        + "  var btn = document.querySelector('[data-notifications-btn]');"
-                        + "  if (!btn) return;"
-                        + "  var enabled = window.isTaskNotificationsEnabled();"
-                        + "  btn.classList.toggle('notifications-on', enabled);"
-                        + "  btn.setAttribute('aria-pressed', enabled ? 'true' : 'false');"
-                        + "  var label = enabled ? 'Выключить уведомления' : 'Включить уведомления';"
-                        + "  btn.setAttribute('title', label);"
-                        + "  btn.setAttribute('aria-label', label);"
-                        + "  var icon = btn.querySelector('vaadin-icon');"
-                        + "  if (icon) { icon.setAttribute('icon', enabled ? 'vaadin:bell' : 'vaadin:bell-slash-o'); }"
-                        + "};"
-                        + "window.toggleTaskNotifications = function() {"
-                        + "  if (!('Notification' in window)) { alert('Браузер не поддерживает уведомления'); return; }"
-                        + "  if (window.isTaskNotificationsEnabled()) {"
-                        + "    try { localStorage.setItem(window.notificationsKey, 'off'); } catch (e) {}"
-                        + "    window.applyTaskNotificationState();"
-                        + "    return;"
-                        + "  }"
-                        + "  if (Notification.permission === 'denied') { alert('Уведомления запрещены в настройках браузера'); return; }"
-                        + "  if (Notification.permission === 'granted') {"
-                        + "    try { localStorage.setItem(window.notificationsKey, 'on'); } catch (e) {}"
-                        + "    window.applyTaskNotificationState();"
-                        + "    return;"
-                        + "  }"
-                        + "  Notification.requestPermission().then(function(p) {"
-                        + "    if (p === 'granted') {"
-                        + "      try { localStorage.setItem(window.notificationsKey, 'on'); } catch (e) {}"
-                        + "      window.applyTaskNotificationState();"
-                        + "    }"
-                        + "  });"
-                        + "};"
-                        + "window.showTaskNotification = function(title, body) {"
-                        + "  if (!('Notification' in window)) return;"
-                        + "  if (!window.isTaskNotificationsEnabled()) return;"
-                        + "  try {"
-                        + "    var n = new Notification(title, {body: body});"
-                        + "    n.onclick = function() { window.focus(); n.close(); };"
-                        + "  } catch (e) { console.log('Notification error', e); }"
-                        + "};"
-                        + "if (!window.__neosferaStorageListener) {"
-                        + "  window.__neosferaStorageListener = true;"
-                        + "  window.addEventListener('storage', function(ev) {"
-                        + "    if (ev.key === window.notificationsKey) window.applyTaskNotificationState();"
-                        + "  });"
-                        + "}"
-                        + "setTimeout(function() { window.applyTaskNotificationState(); }, 150);",
-                currentUsername());
     }
 
     /** Applies the colour scheme stored on the signed-in user (DARK when unknown). */
@@ -247,22 +163,6 @@ public abstract class BaseView extends VerticalLayout {
         Span user = new Span("Вы: " + currentUsername());
         user.addClassName("app-user-chip");
 
-        Button notifications = new Button();
-        notifications.setIcon(new Icon(VaadinIcon.BELL_SLASH_O));
-        notifications.addThemeVariants(ButtonVariant.LUMO_TERTIARY_INLINE);
-        notifications.addClassName("app-icon-btn");
-        notifications.getElement().setAttribute("data-notifications-btn", "");
-        notifications.getElement().setAttribute("aria-label", "Включить уведомления");
-        notifications.getElement().setAttribute("aria-pressed", "false");
-        notifications.getElement().setAttribute("title", "Включить уведомления");
-        notifications.getElement().executeJs(
-                "this.addEventListener('click', function() {"
-                        + " if (window.toggleTaskNotifications) window.toggleTaskNotifications();"
-                        + " });"
-                        + "setTimeout(function() {"
-                        + " if (window.applyTaskNotificationState) window.applyTaskNotificationState();"
-                        + " }, 200);");
-
         Button logout = new Button("Выйти", e -> logout());
         logout.addThemeVariants(ButtonVariant.LUMO_TERTIARY_INLINE);
         logout.addClassName("app-logout-btn");
@@ -290,7 +190,7 @@ public abstract class BaseView extends VerticalLayout {
             applyThemeButton(themeToggle, next);
         });
 
-        HorizontalLayout right = new HorizontalLayout(user, notifications, themeToggle, logout);
+        HorizontalLayout right = new HorizontalLayout(user, themeToggle, logout);
         right.addClassName("app-actions");
         right.setAlignItems(FlexComponent.Alignment.CENTER);
         right.setSpacing(false);

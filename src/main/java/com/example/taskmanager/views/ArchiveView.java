@@ -5,7 +5,6 @@ import com.example.taskmanager.model.AppUser;
 import com.example.taskmanager.model.Task;
 import com.example.taskmanager.model.TaskStatus;
 import com.example.taskmanager.service.CurrentUserService;
-import com.example.taskmanager.service.NotificationHub;
 import com.example.taskmanager.service.TaskService;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
@@ -36,8 +35,8 @@ public class ArchiveView extends BaseView {
     private final Span emptyState = new Span("В архиве пока нет задач");
 
     public ArchiveView(TaskService service, CurrentUserService currentUsers,
-                       BuildInfo buildInfo, NotificationHub notificationHub) {
-        super(currentUsers, buildInfo, notificationHub);
+                       BuildInfo buildInfo) {
+        super(currentUsers, buildInfo);
         this.service = service;
         this.currentUsers = currentUsers;
 

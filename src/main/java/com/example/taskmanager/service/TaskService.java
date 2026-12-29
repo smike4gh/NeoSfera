@@ -16,7 +16,6 @@ import com.example.taskmanager.repository.StreamRepository;
 import com.example.taskmanager.repository.TaskCommentRepository;
 import com.example.taskmanager.repository.TaskRepository;
 import com.example.taskmanager.repository.UserOrgLinkRepository;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
@@ -36,17 +35,15 @@ public class TaskService {
     private final TaskCommentRepository comments;
     private final StreamRepository streamRepository;
     private final UserOrgLinkRepository orgLinkRepository;
-    private final ApplicationEventPublisher events;
 
     public TaskService(TaskRepository repository, AppUserRepository users,
                        TaskCommentRepository comments, StreamRepository streamRepository,
-                       UserOrgLinkRepository orgLinkRepository, ApplicationEventPublisher events) {
+                       UserOrgLinkRepository orgLinkRepository) {
         this.repository = repository;
         this.users = users;
         this.comments = comments;
         this.streamRepository = streamRepository;
         this.orgLinkRepository = orgLinkRepository;
-        this.events = events;
     }
 
     private static boolean sameUser(AppUser a, AppUser b) {
@@ -326,21 +323,7 @@ public class TaskService {
         task.setCreatedBy(creator);
         Task saved = repository.save(task);
         Task persisted = repository.findById(saved.getId()).orElse(saved);
-        publishAssigned(persisted, persisted.getAssignee(), creator);
         return persisted;
-    }
-
-    /** Notifies the assignee's open browser sessions about a new task assignment. */
-    private void publishAssigned(Task task, AppUser assignee, AppUser actor) {
-        if (task == null || assignee == null || assignee.getId() == null) {
-            return;
-        }
-        // No need to notify the user about assigning a task to themselves.
-        if (actor != null && actor.getId() != null && actor.getId().equals(assignee.getId())) {
-            return;
-        }
-        events.publishEvent(new TaskAssignedEvent(assignee.getId(), task.getId(),
-                task.getNumber(), task.getTitle()));
     }
 
     public boolean update(Task changes, AppUser user) {
@@ -356,7 +339,6 @@ public class TaskService {
                         return false;
                     }
                     Long oldParentId = t.getParent() == null ? null : t.getParent().getId();
-                    Long oldAssigneeId = t.getAssignee() == null ? null : t.getAssignee().getId();
                     t.setTitle(changes.getTitle());
                     t.setDescription(changes.getDescription());
                     t.setPriority(changes.getPriority());
@@ -373,10 +355,6 @@ public class TaskService {
                     t.setAssignee(changes.getAssignee());
                     t.setParent(changes.getParent());
                     repository.save(t);
-                    Long newAssigneeId = t.getAssignee() == null ? null : t.getAssignee().getId();
-                    if (newAssigneeId != null && !newAssigneeId.equals(oldAssigneeId)) {
-                        publishAssigned(t, t.getAssignee(), user);
-                    }
                     Long newParentId = t.getParent() == null ? null : t.getParent().getId();
                     if (t.isDone()) {
                         completeParentChain(newParentId);
