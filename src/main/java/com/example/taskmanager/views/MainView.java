@@ -27,6 +27,7 @@ import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.H2;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.icon.Icon;
+import com.vaadin.flow.component.contextmenu.ContextMenu;
 import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.orderedlayout.FlexComponent;
 import com.vaadin.flow.component.orderedlayout.FlexLayout;
@@ -193,32 +194,34 @@ public class MainView extends BaseView {
         grid.addComponentColumn(task -> {
             boolean canChange = service.canChangeStatus(task, user)
                     && (!task.isDone() || service.canReopenCompleted(user));
-            if (canChange) {
-                ComboBox<TaskStatus> status = new ComboBox<>();
-                status.setItems(TaskStatus.values());
-                status.setItemLabelGenerator(TaskStatus::getLabel);
-                status.setValue(task.getStatus());
-                status.setWidth("120px");
-                status.addClassName("status-combo");
-                if (task.getStatus() == TaskStatus.DONE) {
-                    status.addClassName("status-combo-done");
-                }
-                status.getElement().getThemeList().add("small");
-                status.getElement().setAttribute("aria-label", "Статус");
-                status.addValueChangeListener(e -> {
-                    if (e.isFromClient() && e.getValue() != null
-                            && e.getValue() != task.getStatus()
-                            && service.changeStatus(task, e.getValue(), user)) {
+            String statusClass = statusIconClass(task.getStatus());
+            Icon statusIcon = new Icon(statusIcon(task.getStatus()));
+            statusIcon.addClassName("status-icon");
+            statusIcon.addClassName(statusClass);
+            statusIcon.getElement().setAttribute("title", task.getStatus().getLabel());
+            statusIcon.getElement().setAttribute("aria-label", task.getStatus().getLabel());
+            if (!canChange) {
+                Div holder = new Div(statusIcon);
+                holder.addClassName("status-icon-static");
+                return holder;
+            }
+            Button statusButton = new Button(statusIcon);
+            statusButton.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_SMALL);
+            statusButton.addClassName("app-ghost");
+            statusButton.addClassName("status-btn");
+            statusButton.getElement().setAttribute("title", task.getStatus().getLabel());
+            statusButton.getElement().setAttribute("aria-label", "Статус: " + task.getStatus().getLabel());
+            ContextMenu statusMenu = new ContextMenu(statusButton);
+            statusMenu.setOpenOnClick(true);
+            for (TaskStatus st : TaskStatus.values()) {
+                statusMenu.addItem(st.getLabel(), e -> {
+                    if (service.changeStatus(task, st, user)) {
                         refresh(currentUsers.get());
                     }
                 });
-                return status;
             }
-            Span badge = new Span(task.getStatus().getLabel());
-            badge.addClassName("badge");
-            badge.addClassName(statusBadgeClass(task.getStatus()));
-            return badge;
-        }).setHeader("Статус").setAutoWidth(true).setFlexGrow(0);
+            return statusButton;
+        }).setHeader("Статус").setWidth("74px").setFlexGrow(0);
 
         grid.addComponentColumn(task -> {
             Div box = new Div();
@@ -369,7 +372,7 @@ public class MainView extends BaseView {
                 .setWidth("185px").setFlexGrow(0);
 
         grid.addComponentColumn(task -> {
-            HorizontalLayout actions = new HorizontalLayout();
+            VerticalLayout actions = new VerticalLayout();
             actions.addClassName("task-actions");
             actions.setPadding(false);
             actions.setSpacing(false);
@@ -407,7 +410,7 @@ public class MainView extends BaseView {
                 actions.add(archive);
             }
             return actions;
-        }).setHeader("").setWidth("126px").setFlexGrow(0);
+        }).setHeader("").setWidth("64px").setFlexGrow(0);
 
         return grid;
     }
@@ -991,6 +994,34 @@ public class MainView extends BaseView {
         }
         currentFilter = targetFilter == null ? "Все" : targetFilter;
         refresh(user);
+    }
+
+    private static VaadinIcon statusIcon(TaskStatus status) {
+        if (status == null) {
+            return VaadinIcon.CLOCK;
+        }
+        switch (status) {
+            case DONE:
+                return VaadinIcon.CHECK_CIRCLE;
+            case IN_PROGRESS:
+                return VaadinIcon.PLAY_CIRCLE;
+            default:
+                return VaadinIcon.CLOCK;
+        }
+    }
+
+    private static String statusIconClass(TaskStatus status) {
+        if (status == null) {
+            return "status-icon-assigned";
+        }
+        switch (status) {
+            case DONE:
+                return "status-icon-done";
+            case IN_PROGRESS:
+                return "status-icon-progress";
+            default:
+                return "status-icon-assigned";
+        }
     }
 
     private static String statusBadgeClass(TaskStatus status) {

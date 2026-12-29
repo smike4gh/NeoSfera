@@ -1024,7 +1024,7 @@ vaadin-combo-box.status-combo-done::part(input-field) {
 
 /* Keep task table readable: wide table scrolls horizontally inside the card */
 .app-table-card vaadin-grid.tasks-grid {
-  min-width: 1456px;
+  min-width: 1350px;
 }
 
 .app-table-card vaadin-grid vaadin-button {
@@ -1040,9 +1040,10 @@ vaadin-combo-box.status-combo-done::part(input-field) {
 .task-actions vaadin-button {
   width: 100%;
 }
-/* Icon-only task actions (comment, edit, archive) in one column */
+/* Icon-only task actions (comment, edit, archive) stacked vertically in one column */
 .task-actions {
   width: 100%;
+  flex-direction: column;
   gap: 2px !important;
   align-items: center;
   justify-content: flex-start;
@@ -1051,5 +1052,52 @@ vaadin-combo-box.status-combo-done::part(input-field) {
 .task-actions vaadin-button {
   width: auto !important;
   min-width: 0;
+  padding: 3px 5px !important;
+}
+
+/* Status is shown as a compact coloured icon; dropdown items keep text labels */
+.status-icon {
+  width: 18px;
+  height: 18px;
+  min-width: 18px;
+  min-height: 18px;
+}
+
+.status-icon-assigned {
+  color: light-dark(#2563eb, #7aa7ff);
+}
+
+.status-icon-progress {
+  color: light-dark(#b45309, #fbbf24);
+}
+
+.status-icon-done {
+  color: light-dark(#15803d, #4ade80);
+}
+
+.status-icon-static {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 28px;
+}
+
+.status-menu {
+  margin: 0;
+  padding: 0;
+}
+
+.status-menu::part(menu-bar-button) {
+  min-width: 32px;
+  min-height: 28px;
+  padding: 4px 6px;
+  background: transparent;
+  box-shadow: none;
+}
+
+.status-btn {
+  min-width: 32px;
+  min-height: 28px;
   padding: 4px 6px !important;
 }
