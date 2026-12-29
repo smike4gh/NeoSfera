@@ -117,12 +117,47 @@ public class TaskService {
         return user != null && (user.getRole() == Role.ADMIN || user.getRole() == Role.MANAGER);
     }
 
-    /** Archive/restore rights: an administrator or the task's creator. */
+    /** Only the task's creator (initiator) may archive or restore it. */
     public boolean canArchive(Task task, AppUser user) {
         if (task == null || user == null) {
             return false;
         }
-        return user.getRole() == Role.ADMIN || sameUser(task.getCreatedBy(), user);
+        return sameUser(task.getCreatedBy(), user);
+    }
+
+    /**
+     * Archive is allowed only to the initiator and only for a root task (no parent)
+     * in status DONE whose entire subtree is also DONE; it is archived together
+     * with all child tasks.
+     */
+    public boolean isArchivable(Task task, AppUser user) {
+        if (task == null || task.getId() == null || !canArchive(task, user)) {
+            return false;
+        }
+        if (task.getParent() != null || !task.isDone()) {
+            return false;
+        }
+        return allDescendantsDone(task);
+    }
+
+    private boolean allDescendantsDone(Task task) {
+        if (task == null || task.getId() == null) {
+            return true;
+        }
+        for (Task child : repository.findByParentId(task.getId())) {
+            if (!child.isDone() || !allDescendantsDone(child)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Restore from archive: the initiator may restore an archived root task with its subtree. */
+    public boolean canRestore(Task task, AppUser user) {
+        if (task == null || user == null) {
+            return false;
+        }
+        return task.isArchived() && task.getParent() == null && sameUser(task.getCreatedBy(), user);
     }
 
     /** Edit rights: an administrator or the task's creator. */
@@ -348,17 +383,17 @@ public class TaskService {
                 }).orElse(false);
     }
 
-    /** Moves the task and all its subtasks to the archive (no data is deleted). */
+    /** Moves the root task and all its subtasks to the archive (no data is deleted). */
     public boolean archive(Task task, AppUser user) {
-        if (task == null || task.getId() == null || !canArchive(task, user)) {
+        if (task == null || task.getId() == null || !isArchivable(task, user)) {
             return false;
         }
         return setArchivedTree(task.getId(), true);
     }
 
-    /** Restores the archived task and all its subtasks back to the active task list. */
+    /** Restores the archived root task and all its subtasks back to the active task list. */
     public boolean restoreFromArchive(Task task, AppUser user) {
-        if (task == null || task.getId() == null || !canArchive(task, user)) {
+        if (task == null || task.getId() == null || !canRestore(task, user)) {
             return false;
         }
         return setArchivedTree(task.getId(), false);

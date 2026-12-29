@@ -997,3 +997,16 @@ vaadin-dialog::part(overlay) {
     min-width: 0;
   }
 }
+
+/* Completed task status in green */
+vaadin-combo-box.status-combo-done,
+vaadin-combo-box.status-done-field {
+  --vaadin-input-field-value-color: light-dark(#15803d, #4ade80);
+  color: light-dark(#15803d, #4ade80);
+}
+
+vaadin-combo-box.status-combo-done::part(input-field) {
+  background: color-mix(in srgb, light-dark(#15803d, #4ade80) 15%, transparent);
+  border-color: color-mix(in srgb, light-dark(#15803d, #4ade80) 45%, var(--app-border));
+  color: light-dark(#15803d, #4ade80);
+}

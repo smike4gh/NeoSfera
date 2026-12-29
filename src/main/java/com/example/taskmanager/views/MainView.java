@@ -197,6 +197,9 @@ public class MainView extends BaseView {
                 status.setValue(task.getStatus());
                 status.setWidth("126px");
                 status.addClassName("status-combo");
+                if (task.getStatus() == TaskStatus.DONE) {
+                    status.addClassName("status-combo-done");
+                }
                 status.getElement().getThemeList().add("small");
                 status.getElement().setAttribute("aria-label", "Статус");
                 status.addValueChangeListener(e -> {
@@ -371,7 +374,7 @@ public class MainView extends BaseView {
         }).setHeader("").setAutoWidth(true).setFlexGrow(0);
 
         grid.addComponentColumn(task -> {
-            if (!service.canArchive(task, user)) {
+            if (!service.isArchivable(task, user)) {
                 return new Span("");
             }
             Button archive = new Button("В архив");
@@ -711,6 +714,16 @@ public class MainView extends BaseView {
         ComboBox<TaskStatus> status = new ComboBox<>("Статус", TaskStatus.values());
         status.setValue(initial == null ? TaskStatus.ASSIGNED : initial);
         status.setWidthFull();
+        if (status.getValue() == TaskStatus.DONE) {
+            status.addClassName("status-done-field");
+        }
+        status.addValueChangeListener(e -> {
+            if (e.getValue() == TaskStatus.DONE) {
+                status.addClassName("status-done-field");
+            } else {
+                status.removeClassName("status-done-field");
+            }
+        });
         return status;
     }
 
@@ -739,6 +752,11 @@ public class MainView extends BaseView {
                         || parentValue.getId().equals(t.getId()))
                 .filter(t -> query.isEmpty() || t.getTitle().toLowerCase().contains(query))
                 .collect(Collectors.toList());
+        // Default order: nearest due date first (tasks without a due date go last).
+        items.sort(java.util.Comparator
+                .comparing((Task t) -> t.getDueDate() == null ? LocalDate.MAX : t.getDueDate())
+                .thenComparing(t -> t.getPriority().ordinal(), java.util.Comparator.reverseOrder())
+                .thenComparing(t -> t.getId() == null ? Long.MAX_VALUE : t.getId()));
 
         computeChildStats(visible);
         grid.setItems(flatten(items));

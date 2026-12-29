@@ -96,7 +96,7 @@ public class ArchiveView extends BaseView {
                 .setHeader("Срок").setAutoWidth(true).setFlexGrow(0);
 
         grid.addComponentColumn(task -> {
-            if (!service.canArchive(task, currentUsers.get())) {
+            if (!service.canRestore(task, currentUsers.get())) {
                 return new Span("");
             }
             Button restore = new Button("Вернуть из архива");
