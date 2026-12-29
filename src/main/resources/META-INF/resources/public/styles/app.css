@@ -950,3 +950,19 @@ vaadin-dialog::part(overlay) {
   background: var(--app-accent-soft);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--app-accent) 35%, transparent);
 }
+
+/* Search field stretches to fill the remaining toolbar width */
+.app-toolbar .app-search-field {
+  flex: 1 1 220px;
+  width: auto !important;
+  min-width: 180px;
+  max-width: none !important;
+}
+
+@media (max-width: 820px) {
+  .app-toolbar .app-search-field {
+    flex: 1 1 100%;
+    width: 100% !important;
+    min-width: 0;
+  }
+}

@@ -73,9 +73,9 @@ public class MainView extends BaseView {
     private final Grid<Task> grid = new Grid<>(Task.class, false);
     private final Div statsRow = new Div();
     private final TextField searchField = new TextField();
-    private final ComboBox<String> filterBox = new ComboBox<>("Показать");
     private final ComboBox<AppUser> assigneeFilter = new ComboBox<>("Исполнитель");
     private final ComboBox<Task> parentFilter = new ComboBox<>("Родительская задача");
+    private String currentFilter = "Все";
     private List<Long> assigneeFilterIds = List.of();
     private List<Long> parentFilterIds = List.of();
     private final Map<Long, Integer> depthById = new HashMap<>();
@@ -132,15 +132,6 @@ public class MainView extends BaseView {
     }
 
     private HorizontalLayout buildToolbar() {
-        filterBox.setItems("Все", "Активные", "В работе", "Выполненные", "Просрочено");
-        filterBox.setValue("Все");
-        filterBox.setWidth("190px");
-        filterBox.addValueChangeListener(e -> {
-            if (e.isFromClient()) {
-                refresh(currentUsers.get());
-            }
-        });
-
         assigneeFilter.setItemLabelGenerator(AppUser::displayName);
         assigneeFilter.setPlaceholder("Все исполнители");
         assigneeFilter.setClearButtonVisible(true);
@@ -166,9 +157,9 @@ public class MainView extends BaseView {
         searchField.setClearButtonVisible(true);
         searchField.setValueChangeMode(ValueChangeMode.LAZY);
         searchField.addValueChangeListener(e -> refresh(currentUsers.get()));
-        searchField.setWidth("240px");
+        searchField.addClassName("app-search-field");
 
-        HorizontalLayout toolbar = new HorizontalLayout(filterBox, assigneeFilter, parentFilter, searchField);
+        HorizontalLayout toolbar = new HorizontalLayout(assigneeFilter, parentFilter, searchField);
         toolbar.addClassName("app-toolbar");
         toolbar.setAlignItems(FlexComponent.Alignment.END);
         return toolbar;
@@ -703,7 +694,7 @@ public class MainView extends BaseView {
         }
         List<Task> visible = service.visibleFor(user);
         updateFilterOptions(visible);
-        String filter = filterBox.getValue() == null ? "Все" : filterBox.getValue();
+        String filter = currentFilter == null ? "Все" : currentFilter;
         String query = searchField.getValue() == null ? "" : searchField.getValue().trim().toLowerCase();
         AppUser assigneeValue = assigneeFilter.getValue();
         Task parentValue = parentFilter.getValue();
@@ -726,7 +717,6 @@ public class MainView extends BaseView {
         long done = visible.stream().filter(Task::isDone).count();
         long overdue = visible.stream().filter(Task::isOverdue).count();
         long inProgress = visible.stream().filter(t -> t.getStatus() == TaskStatus.IN_PROGRESS).count();
-        String currentFilter = filterBox.getValue() == null ? "Все" : filterBox.getValue();
         statsRow.removeAll();
         statsRow.add(statChip("Всего", visible.size(), "", "Все", currentFilter),
                 statChip("Активные", active, "stat-active", "Активные", currentFilter),
@@ -903,9 +893,7 @@ public class MainView extends BaseView {
         if (user == null) {
             return;
         }
-        if (!Objects.equals(filterBox.getValue(), targetFilter)) {
-            filterBox.setValue(targetFilter);
-        }
+        currentFilter = targetFilter == null ? "Все" : targetFilter;
         refresh(user);
     }
 
