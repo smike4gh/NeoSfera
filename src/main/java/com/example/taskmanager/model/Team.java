@@ -10,7 +10,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
-/** Справочник «Команда». Команда входит в стрим и (необязательно) в кластер. */
+/** Справочник «Команда». Команда входит в кластер. */
 @Entity
 @Table(name = "teams")
 public class Team {
@@ -26,10 +26,6 @@ public class Team {
     private String description;
 
     @ManyToOne(fetch = FetchType.EAGER)
-    @JoinColumn(name = "stream_id")
-    private Stream stream;
-
-    @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "cluster_id")
     private Cluster cluster;
 
@@ -40,7 +36,6 @@ public class Team {
         this.name = name;
         this.description = description;
         this.cluster = cluster;
-        this.stream = cluster == null ? null : cluster.getStream();
     }
 
     public Long getId() {
@@ -65,14 +60,6 @@ public class Team {
 
     public void setDescription(String description) {
         this.description = description;
-    }
-
-    public Stream getStream() {
-        return stream;
-    }
-
-    public void setStream(Stream stream) {
-        this.stream = stream;
     }
 
     public Cluster getCluster() {

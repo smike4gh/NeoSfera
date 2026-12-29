@@ -269,12 +269,8 @@ public class OrgFields {
             }
         } else if (s != null && s.getId() != null) {
             for (Team t : allTeams()) {
-                boolean matchesStream = t.getStream() != null && s.getId().equals(t.getStream().getId());
-                if (!matchesStream && t.getStream() == null && t.getCluster() != null
-                        && t.getCluster().getStream() != null) {
-                    matchesStream = s.getId().equals(t.getCluster().getStream().getId());
-                }
-                if (matchesStream) {
+                if (t.getCluster() != null && t.getCluster().getStream() != null
+                        && s.getId().equals(t.getCluster().getStream().getId())) {
                     result.add(t);
                 }
             }

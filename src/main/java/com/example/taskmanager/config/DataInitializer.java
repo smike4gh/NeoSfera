@@ -36,6 +36,7 @@ import java.security.SecureRandom;
 import java.sql.Types;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -49,13 +50,6 @@ public class DataInitializer implements CommandLineRunner {
 
     // Справочник «Управление»
     private static final String[] DIVISION_NAMES = {
-            "дополнительный офис \"Крымский региональный центр\" в г. Симферополе",
-            "ИГК/ Айтибазис",
-            "ИГК/ Департамент поддержки прикладных систем и сервисов",
-            "ИГК/ Неофлекс",
-            "ИГК/ Орбита Эмплай",
-            "ИГК/ Софт Трейд",
-            "отдел ИТ",
             "Управление сопровождения и эксплуатации систем корпоративного бизнеса"
     };
     private static final String[] RETIRED_DIVISION_NAMES = {
@@ -455,10 +449,12 @@ public class DataInitializer implements CommandLineRunner {
 
     /**
      * Applies the org-structure hierarchy from PositionReport:
-     * Управление → Стрим → Кластер → Команда. Idempotent; also aligns existing
-     * user org links with the team's stream and cluster.
+     * Управление → Стрим → Кластер → Команда. Idempotent.
+     * All divisions except the target one are removed; teams are linked only to a cluster;
+     * teams without a cluster belong to the placeholder cluster «-» of their stream.
      */
     private void applyOrgHierarchy() {
+        dropClusterNameUniqueConstraint();
         Division division = divisionRepository.findByName(ORG_DIVISION_NAME).orElse(null);
         if (division == null) {
             log.warn("Не найдено управление для иерархии оргструктуры: {}", ORG_DIVISION_NAME);
@@ -497,31 +493,48 @@ public class DataInitializer implements CommandLineRunner {
                 }
             }
         }
+        // Placeholder cluster "-" for every stream that has teams without a real cluster.
+        Map<String, Cluster> placeholderByStream = new HashMap<>();
+        for (String[] row : ORG_TEAM_HIERARCHY) {
+            if (!"-".equals(row[1])) {
+                continue;
+            }
+            String streamName = row[0];
+            if (placeholderByStream.containsKey(streamName)) {
+                continue;
+            }
+            Stream stream = streamRepository.findByName(streamName).orElse(null);
+            if (stream == null) {
+                continue;
+            }
+            Cluster placeholder = clusterRepository.findByNameAndStreamId("-", stream.getId()).orElse(null);
+            if (placeholder == null) {
+                placeholder = new Cluster("-", "Команды стрима без кластера", stream);
+                placeholder = clusterRepository.save(placeholder);
+                clustersChanged++;
+            }
+            placeholderByStream.put(streamName, placeholder);
+        }
         int teamsChanged = 0;
         for (String[] row : ORG_TEAM_HIERARCHY) {
             String streamName = row[0];
-            String clusterName = "-".equals(row[1]) ? null : row[1];
+            String clusterName = row[1];
             String teamName = row[2];
             Team team = teamRepository.findByName(teamName).orElse(null);
-            Stream stream = streamRepository.findByName(streamName).orElse(null);
-            Cluster cluster = clusterName == null ? null : clusterRepository.findByName(clusterName).orElse(null);
-            if (team == null || stream == null) {
-                log.warn("Иерархия оргструктуры: не найдена команда/стрим '{}' / '{}'", teamName, streamName);
+            if (team == null) {
+                log.warn("Иерархия оргструктуры: не найдена команда '{}'", teamName);
                 continue;
             }
-            boolean changed = false;
-            if (team.getStream() == null || stream.getId() == null
-                    || !stream.getId().equals(team.getStream().getId())) {
-                team.setStream(stream);
-                changed = true;
+            Cluster cluster = "-".equals(clusterName)
+                    ? placeholderByStream.get(streamName)
+                    : clusterRepository.findByName(clusterName).orElse(null);
+            if (cluster == null) {
+                log.warn("Иерархия оргструктуры: не найден кластер '{}' для команды '{}'", clusterName, teamName);
+                continue;
             }
             Long currentClusterId = team.getCluster() == null ? null : team.getCluster().getId();
-            Long targetClusterId = cluster == null ? null : cluster.getId();
-            if (!java.util.Objects.equals(currentClusterId, targetClusterId)) {
+            if (!java.util.Objects.equals(currentClusterId, cluster.getId())) {
                 team.setCluster(cluster);
-                changed = true;
-            }
-            if (changed) {
                 teamRepository.save(team);
                 teamsChanged++;
             }
@@ -529,11 +542,11 @@ public class DataInitializer implements CommandLineRunner {
         int linksChanged = 0;
         for (UserOrgLink link : orgLinkRepository.findAll()) {
             Team team = link.getTeam();
-            if (team == null) {
+            if (team == null || team.getCluster() == null) {
                 continue;
             }
-            Stream targetStream = team.getStream();
             Cluster targetCluster = team.getCluster();
+            Stream targetStream = targetCluster.getStream();
             Division targetDivision = targetStream == null ? null : targetStream.getDivision();
             boolean changed = false;
             Long currentDivisionId = link.getDivision() == null ? null : link.getDivision().getId();
@@ -541,7 +554,6 @@ public class DataInitializer implements CommandLineRunner {
             Long currentStreamId = link.getStream() == null ? null : link.getStream().getId();
             Long targetStreamId = targetStream == null ? null : targetStream.getId();
             Long currentClusterId = link.getCluster() == null ? null : link.getCluster().getId();
-            Long targetClusterId = targetCluster == null ? null : targetCluster.getId();
             if (targetDivisionId != null && !java.util.Objects.equals(currentDivisionId, targetDivisionId)) {
                 link.setDivision(targetDivision);
                 changed = true;
@@ -550,7 +562,7 @@ public class DataInitializer implements CommandLineRunner {
                 link.setStream(targetStream);
                 changed = true;
             }
-            if (!java.util.Objects.equals(currentClusterId, targetClusterId)) {
+            if (!java.util.Objects.equals(currentClusterId, targetCluster.getId())) {
                 link.setCluster(targetCluster);
                 changed = true;
             }
@@ -559,8 +571,39 @@ public class DataInitializer implements CommandLineRunner {
                 linksChanged++;
             }
         }
-        log.info("Оргструктура: управлений={}, стримов обновлено={}, кластеров обновлено={}, команд обновлено={}, связок пользователей обновлено={}",
-                1, streamsChanged, clustersChanged, teamsChanged, linksChanged);
+        // Remove all divisions except the target one (streams and links already point to it).
+        jdbcTemplate.update("update streams set division_id = ? where division_id is null or division_id <> ?",
+                division.getId(), division.getId());
+        jdbcTemplate.update("update user_org_links set division_id = ? where division_id is null or division_id <> ?",
+                division.getId(), division.getId());
+        List<Long> extraDivisionIds = jdbcTemplate.queryForList(
+                "select id from divisions where id <> ?", Long.class, division.getId());
+        for (Long id : extraDivisionIds) {
+            jdbcTemplate.update("delete from divisions where id = ?", id);
+        }
+        // Teams are linked to clusters only; the old direct stream column is removed.
+        jdbcTemplate.execute("ALTER TABLE teams DROP COLUMN IF EXISTS stream_id");
+        log.info("Оргструктура: управлений удалено={}, стримов обновлено={}, кластеров/заглушек обновлено={}, команд обновлено={}, связок обновлено={}",
+                extraDivisionIds.size(), streamsChanged, clustersChanged, teamsChanged, linksChanged);
+    }
+
+    /**
+     * Allows two placeholder clusters named "-" (one per stream). Drops the old
+     * unique constraint on clusters.name if it exists.
+     */
+    private void dropClusterNameUniqueConstraint() {
+        try {
+            List<String> names = jdbcTemplate.queryForList(
+                    "select c.conname from pg_constraint c join pg_class t on t.oid = c.conrelid "
+                            + "where t.relname = 'clusters' and c.contype = 'u'", String.class);
+            for (String name : names) {
+                if (name != null && name.matches("[A-Za-z0-9_]+")) {
+                    jdbcTemplate.execute("ALTER TABLE clusters DROP CONSTRAINT IF EXISTS " + name);
+                }
+            }
+        } catch (Exception e) {
+            log.debug("Не удалось удалить unique-ограничение clusters.name: {}", e.getMessage());
+        }
     }
 
     /** Комментарии к таблицам-справочникам для удобства просмотра в БД. */
@@ -580,7 +623,6 @@ public class DataInitializer implements CommandLineRunner {
                 "COMMENT ON TABLE teams IS 'Справочник «Команда»'",
                 "COMMENT ON COLUMN teams.name IS 'Наименование команды'",
                 "COMMENT ON COLUMN teams.description IS 'Описание'",
-                "COMMENT ON COLUMN teams.stream_id IS 'Стрим, к которому относится команда'",
                 "COMMENT ON COLUMN teams.cluster_id IS 'Кластер, к которому относится команда'",
                 "COMMENT ON TABLE team_roles IS 'Справочник «Роли в команде»'",
                 "COMMENT ON COLUMN team_roles.name IS 'Наименование роли в команде'",
@@ -1063,8 +1105,13 @@ public class DataInitializer implements CommandLineRunner {
         if (kib == null || team == null || leader == null) {
             return;
         }
-        Stream targetStream = team.getStream() != null ? team.getStream() : kib;
-        Cluster targetCluster = team.getStream() != null ? team.getCluster() : null;
+        Cluster targetCluster = team.getCluster();
+        Stream targetStream = targetCluster != null && targetCluster.getStream() != null
+                ? targetCluster.getStream() : kib;
+        if (targetCluster == null) {
+            log.warn("У команды '{}' не найден кластер — связка руководителя не добавлена", team.getName());
+            return;
+        }
         for (UserOrgLink link : orgLinkRepository.findByUserIdOrderByIdAsc(manager.getId())) {
             Long streamId = link.getStream() == null ? null : link.getStream().getId();
             Long teamId = link.getTeam() == null ? null : link.getTeam().getId();
@@ -1092,12 +1139,12 @@ public class DataInitializer implements CommandLineRunner {
         if (v.team == null || v.teamRole == null) {
             return;
         }
-        Stream stream = v.team.getStream() != null ? v.team.getStream() : v.stream;
+        Cluster cluster = v.team.getCluster() != null ? v.team.getCluster() : v.cluster;
+        Stream stream = cluster != null && cluster.getStream() != null ? cluster.getStream() : v.stream;
         if (stream == null) {
             return;
         }
         Division division = stream.getDivision() != null ? stream.getDivision() : v.division;
-        Cluster cluster = v.team.getStream() != null ? v.team.getCluster() : v.cluster;
         orgLinkRepository.save(new UserOrgLink(user, division, stream, cluster, v.team, v.teamRole));
     }
 

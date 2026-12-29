@@ -213,9 +213,6 @@ public class OrgFilterFields {
     }
 
     private static Stream teamStream(Team t) {
-        if (t.getStream() != null) {
-            return t.getStream();
-        }
         return t.getCluster() == null ? null : t.getCluster().getStream();
     }
 
