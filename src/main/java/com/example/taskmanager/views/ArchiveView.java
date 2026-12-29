@@ -444,20 +444,14 @@ public class ArchiveView extends BaseView {
         }
     }
 
-    /** Archive box with a curved extraction arrow — restore from archive action. */
+    /** Same archive icon as «В архив» plus a small arrow on the right — restore from archive. */
     private static Span restoreIcon() {
         Span icon = new Span();
         icon.addClassName("restore-icon");
-        icon.getElement().setProperty("innerHTML",
-                "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"none\" aria-hidden=\"true\">"
-                        + "<rect x=\"1.2\" y=\"9\" width=\"8.2\" height=\"2\" rx=\"0.45\" fill=\"currentColor\"/>"
-                        + "<path fill-rule=\"evenodd\" clip-rule=\"evenodd\""
-                        + " d=\"M1.9 11.2h6.8v3.5c0 .72-.58 1.3-1.3 1.3H3.2c-.72 0-1.3-.58-1.3-1.3v-3.5z"
-                        + "M4 12.3h2.6v1.2H4v-1.2z\" fill=\"currentColor\"/>"
-                        + "<path d=\"M9.8 9.9C9.8 5.9 11.4 3.3 13.8 3.3\" stroke=\"currentColor\""
-                        + " stroke-width=\"1.7\" stroke-linecap=\"round\"/>"
-                        + "<path d=\"M12.5 1.2 15.6 3.5 12.5 6.1Z\" fill=\"currentColor\"/>"
-                        + "</svg>");
+        icon.add(new Icon(VaadinIcon.ARCHIVE));
+        Icon arrow = new Icon(VaadinIcon.ARROW_RIGHT);
+        arrow.addClassName("restore-arrow");
+        icon.add(arrow);
         return icon;
     }
 
