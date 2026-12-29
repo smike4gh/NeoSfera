@@ -655,14 +655,7 @@ public class MainView extends BaseView {
             Span multiHint = new Span("Если исполнитель не выбран, задача создастся всем пользователям, "
                     + "подходящим под выбранные условия. Незаполненные поля игнорируются.");
             multiHint.addClassName("section-hint");
-            FormLayout filterForm = new FormLayout();
-            filterForm.setWidthFull();
-            filterForm.setResponsiveSteps(new FormLayout.ResponsiveStep("0", 1),
-                    new FormLayout.ResponsiveStep("520px", 2));
-            for (Component field : multi.getFields()) {
-                filterForm.add(field);
-            }
-            multiBox.add(multiTitle, multiHint, filterForm);
+            multiBox.add(multiTitle, multiHint, multi.getTreeComponent());
             multiBlock = multiBox;
         }
         HorizontalLayout buttons = new HorizontalLayout(cancel, save);

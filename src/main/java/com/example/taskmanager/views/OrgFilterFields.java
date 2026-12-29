@@ -12,6 +12,7 @@ import com.example.taskmanager.repository.TeamRepository;
 import com.example.taskmanager.repository.TeamRoleRepository;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.combobox.ComboBox;
+import com.vaadin.flow.component.html.Div;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -78,6 +79,31 @@ public class OrgFilterFields {
 
     public List<Component> getFields() {
         return Arrays.asList(division, stream, cluster, team, teamRole);
+    }
+
+    /** Returns the filter fields arranged as a vertical tree: Управление → Стрим → Кластер → Команда → Роль. */
+    public Div getTreeComponent() {
+        Div roleNode = treeNode(teamRole, null);
+        Div teamNode = treeNode(team, roleNode);
+        Div clusterNode = treeNode(cluster, teamNode);
+        Div streamNode = treeNode(stream, clusterNode);
+        Div divisionNode = treeNode(division, streamNode);
+        divisionNode.addClassName("org-tree-root");
+        Div tree = new Div(divisionNode);
+        tree.addClassName("org-tree");
+        tree.setWidthFull();
+        return tree;
+    }
+
+    private static Div treeNode(Component field, Div child) {
+        Div node = new Div(field);
+        node.addClassName("org-tree-node");
+        if (child != null) {
+            Div children = new Div(child);
+            children.addClassName("org-tree-children");
+            node.add(children);
+        }
+        return node;
     }
 
     public Division getDivision() {
