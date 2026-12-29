@@ -362,6 +362,14 @@ public class TaskService {
                     t.setPriority(changes.getPriority());
                     t.setDueDate(changes.getDueDate());
                     t.setStatus(changes.getStatus());
+                    boolean nowDone = t.isDone();
+                    if (nowDone) {
+                        if (!wasDone || t.getCompletedAt() == null) {
+                            t.setCompletedAt(LocalDateTime.now());
+                        }
+                    } else {
+                        t.setCompletedAt(null);
+                    }
                     t.setAssignee(changes.getAssignee());
                     t.setParent(changes.getParent());
                     repository.save(t);
@@ -437,6 +445,7 @@ public class TaskService {
                 return;
             }
             parent.setStatus(TaskStatus.IN_PROGRESS);
+            parent.setCompletedAt(null);
             repository.save(parent);
             currentId = parent.getParent() == null ? null : parent.getParent().getId();
         }
@@ -467,6 +476,7 @@ public class TaskService {
             }
             if (!parent.isDone()) {
                 parent.setStatus(TaskStatus.DONE);
+                parent.setCompletedAt(LocalDateTime.now());
                 repository.save(parent);
             }
             currentId = parent.getParent() == null ? null : parent.getParent().getId();
@@ -530,6 +540,13 @@ public class TaskService {
                 return false;
             }
             t.setStatus(status);
+            if (status == TaskStatus.DONE) {
+                if (!wasDone || t.getCompletedAt() == null) {
+                    t.setCompletedAt(LocalDateTime.now());
+                }
+            } else {
+                t.setCompletedAt(null);
+            }
             repository.save(t);
             if (status == TaskStatus.DONE) {
                 completeParentChain(t.getParent() == null ? null : t.getParent().getId());

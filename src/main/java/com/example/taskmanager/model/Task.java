@@ -13,6 +13,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "tasks")
@@ -43,6 +44,10 @@ public class Task {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private TaskStatus status = TaskStatus.ASSIGNED;
+
+    /** Дата и время перевода задачи в статус «Выполнено»; очищается при возврате в работу. */
+    @Column(name = "completed_at")
+    private LocalDateTime completedAt;
 
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "assignee_id")
@@ -114,6 +119,14 @@ public class Task {
 
     public void setDueDate(LocalDate dueDate) {
         this.dueDate = dueDate;
+    }
+
+    public LocalDateTime getCompletedAt() {
+        return completedAt;
+    }
+
+    public void setCompletedAt(LocalDateTime completedAt) {
+        this.completedAt = completedAt;
     }
 
     public TaskStatus getStatus() {

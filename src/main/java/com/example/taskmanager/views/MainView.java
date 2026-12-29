@@ -62,6 +62,8 @@ public class MainView extends BaseView {
 
     private static final DateTimeFormatter DATE_FMT =
             DateTimeFormatter.ofPattern("dd.MM.yyyy", new Locale("ru"));
+    private static final DateTimeFormatter COMPLETED_FMT =
+            DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm", new Locale("ru"));
 
     private final TaskService service;
     private final CurrentUserService currentUsers;
@@ -522,6 +524,13 @@ public class MainView extends BaseView {
             due.setValue(task.getDueDate());
         }
 
+        TextField completedAt = new TextField("Дата исполнения");
+        completedAt.setReadOnly(true);
+        completedAt.setWidthFull();
+        completedAt.setValue(!creating && task.getCompletedAt() != null
+                ? task.getCompletedAt().format(COMPLETED_FMT) : "—");
+        completedAt.setHelperText("Проставляется автоматически при переводе в «Выполнено»");
+
         List<AppUser> assignable = creating ? service.assignableFor(user) : service.assignableForEdit(task, user);
         ComboBox<AppUser> assignee = new ComboBox<>("Исполнитель");
         assignee.setItems(assignable);
@@ -655,8 +664,7 @@ public class MainView extends BaseView {
         form.setColspan(description, 2);
         if (status != null) {
             form.add(status, assignee);
-            form.add(parent);
-            form.setColspan(parent, 2);
+            form.add(parent, completedAt);
         } else {
             form.add(assignee, parent);
         }
