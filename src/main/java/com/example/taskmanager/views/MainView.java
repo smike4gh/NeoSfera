@@ -74,9 +74,11 @@ public class MainView extends BaseView {
     private final Div statsRow = new Div();
     private final TextField searchField = new TextField();
     private final ComboBox<AppUser> assigneeFilter = new ComboBox<>("Исполнитель");
+    private final ComboBox<AppUser> initiatorFilter = new ComboBox<>("Инициатор");
     private final ComboBox<Task> parentFilter = new ComboBox<>("Родительская задача");
     private String currentFilter = "Все";
     private List<Long> assigneeFilterIds = List.of();
+    private List<Long> initiatorFilterIds = List.of();
     private List<Long> parentFilterIds = List.of();
     private final Map<Long, Integer> depthById = new HashMap<>();
     private final Map<Long, int[]> childStats = new HashMap<>();
@@ -142,6 +144,16 @@ public class MainView extends BaseView {
             }
         });
 
+        initiatorFilter.setItemLabelGenerator(AppUser::displayName);
+        initiatorFilter.setPlaceholder("Все инициаторы");
+        initiatorFilter.setClearButtonVisible(true);
+        initiatorFilter.setWidth("230px");
+        initiatorFilter.addValueChangeListener(e -> {
+            if (e.isFromClient()) {
+                refresh(currentUsers.get());
+            }
+        });
+
         parentFilter.setItemLabelGenerator(Task::getTitle);
         parentFilter.setPlaceholder("Все");
         parentFilter.setClearButtonVisible(true);
@@ -159,7 +171,7 @@ public class MainView extends BaseView {
         searchField.addValueChangeListener(e -> refresh(currentUsers.get()));
         searchField.addClassName("app-search-field");
 
-        HorizontalLayout toolbar = new HorizontalLayout(assigneeFilter, parentFilter, searchField);
+        HorizontalLayout toolbar = new HorizontalLayout(assigneeFilter, initiatorFilter, parentFilter, searchField);
         toolbar.addClassName("app-toolbar");
         toolbar.setAlignItems(FlexComponent.Alignment.END);
         return toolbar;
@@ -173,7 +185,7 @@ public class MainView extends BaseView {
         grid.addColumn(t -> t.getNumber() == null ? "" : t.getNumber())
                 .setHeader("№").setSortable(true)
                 .setComparator(t -> t.getNumber() == null ? Long.MAX_VALUE : t.getNumber())
-                .setWidth("70px").setFlexGrow(0);
+                .setWidth("60px").setFlexGrow(0);
 
         grid.addComponentColumn(task -> {
             boolean canChange = service.canChangeStatus(task, user)
@@ -183,7 +195,7 @@ public class MainView extends BaseView {
                 status.setItems(TaskStatus.values());
                 status.setItemLabelGenerator(TaskStatus::getLabel);
                 status.setValue(task.getStatus());
-                status.setWidth("150px");
+                status.setWidth("126px");
                 status.addClassName("status-combo");
                 status.getElement().getThemeList().add("small");
                 status.getElement().setAttribute("aria-label", "Статус");
@@ -211,6 +223,7 @@ public class MainView extends BaseView {
                 box.getStyle().set("padding-left", (depth * 22) + "px");
             }
             Span title = new Span(task.getTitle());
+            title.addClassName("task-title");
             if (task.isDone()) {
                 title.getStyle().set("text-decoration", "line-through")
                         .set("color", "var(--lumo-secondary-text-color)");
@@ -246,6 +259,7 @@ public class MainView extends BaseView {
             if (task.getDescription() != null && !task.getDescription().isBlank()) {
                 String text = task.getDescription().trim();
                 Span desc = new Span(text.length() > 120 ? text.substring(0, 120) + "…" : text);
+                desc.addClassName("task-desc");
                 desc.getStyle()
                         .set("font-size", "var(--lumo-font-size-xs)")
                         .set("color", "var(--lumo-secondary-text-color)");
@@ -272,7 +286,7 @@ public class MainView extends BaseView {
             progress.setSpacing(false);
             progress.getStyle().set("gap", "6px");
             return progress;
-        }).setHeader("Прогресс").setAutoWidth(true).setFlexGrow(0);
+        }).setHeader("Прогресс").setWidth("95px").setFlexGrow(0);
 
         grid.addComponentColumn(task -> {
             Span badge = new Span(task.getPriority().getLabel());
@@ -280,7 +294,7 @@ public class MainView extends BaseView {
             badge.addClassName(priorityBadgeClass(task.getPriority()));
             return badge;
         }).setHeader("Приоритет").setSortable(true)
-                .setComparator(t -> t.getPriority().ordinal()).setAutoWidth(true).setFlexGrow(0);
+                .setComparator(t -> t.getPriority().ordinal()).setWidth("112px").setFlexGrow(0);
 
         grid.addComponentColumn(task -> {
             Span due = new Span(task.getDueDate() == null ? "—" : DATE_FMT.format(task.getDueDate()));
@@ -299,7 +313,7 @@ public class MainView extends BaseView {
             return due;
         }).setHeader("Срок").setSortable(true)
                 .setComparator(t -> t.getDueDate() == null ? LocalDate.MAX : t.getDueDate())
-                .setAutoWidth(true).setFlexGrow(0);
+                .setWidth("98px").setFlexGrow(0);
 
         grid.addComponentColumn(task -> {
             AppUser assignee = task.getAssignee();
@@ -316,7 +330,19 @@ public class MainView extends BaseView {
             return box;
         }).setHeader("Исполнитель").setSortable(true)
                 .setComparator(t -> t.getAssignee() == null ? "" : t.getAssignee().displayName())
-                .setAutoWidth(true).setFlexGrow(0);
+                .setWidth("210px").setFlexGrow(0);
+
+        grid.addComponentColumn(task -> {
+            AppUser creator = task.getCreatedBy();
+            if (creator == null) {
+                return new Span("—");
+            }
+            Span name = new Span(creator.displayName());
+            name.addClassName("assignee-name");
+            return name;
+        }).setHeader("Инициатор").setSortable(true)
+                .setComparator(t -> t.getCreatedBy() == null ? "" : t.getCreatedBy().displayName())
+                .setWidth("190px").setFlexGrow(0);
 
         grid.addComponentColumn(task -> {
             long count = service.commentCount(task);
@@ -331,7 +357,7 @@ public class MainView extends BaseView {
                     ? "Комментарии (" + count + ")" : "Комментарии");
             btn.addClickListener(e -> openComments(task, user));
             return btn;
-        }).setHeader("").setAutoWidth(true).setFlexGrow(0);
+        }).setHeader("").setWidth("62px").setFlexGrow(0);
 
         grid.addComponentColumn(task -> {
             if (!service.canEdit(task, user)) {
@@ -697,6 +723,7 @@ public class MainView extends BaseView {
         String filter = currentFilter == null ? "Все" : currentFilter;
         String query = searchField.getValue() == null ? "" : searchField.getValue().trim().toLowerCase();
         AppUser assigneeValue = assigneeFilter.getValue();
+        AppUser initiatorValue = initiatorFilter.getValue();
         Task parentValue = parentFilter.getValue();
 
         List<Task> items = visible.stream()
@@ -704,6 +731,9 @@ public class MainView extends BaseView {
                 .filter(t -> assigneeValue == null
                         || (t.getAssignee() != null && assigneeValue.getId() != null
                         && assigneeValue.getId().equals(t.getAssignee().getId())))
+                .filter(t -> initiatorValue == null
+                        || (t.getCreatedBy() != null && initiatorValue.getId() != null
+                        && initiatorValue.getId().equals(t.getCreatedBy().getId())))
                 .filter(t -> parentValue == null || parentValue.getId() == null
                         || (t.getParent() != null && parentValue.getId().equals(t.getParent().getId()))
                         || parentValue.getId().equals(t.getId()))
@@ -742,6 +772,26 @@ public class MainView extends BaseView {
             assigneeFilterIds = ids;
             if (prev != null) {
                 assigneeFilter.setValue(assignees.stream()
+                        .filter(u -> Objects.equals(u.getId(), prev.getId()))
+                        .findFirst().orElse(null));
+            }
+        }
+
+        List<AppUser> initiators = new ArrayList<>();
+        Set<Long> seenInitiators = new HashSet<>();
+        for (Task t : visible) {
+            AppUser c = t.getCreatedBy();
+            if (c != null && c.getId() != null && seenInitiators.add(c.getId())) {
+                initiators.add(c);
+            }
+        }
+        List<Long> iids = initiators.stream().map(AppUser::getId).collect(Collectors.toList());
+        if (!iids.equals(initiatorFilterIds)) {
+            AppUser prev = initiatorFilter.getValue();
+            initiatorFilter.setItems(initiators);
+            initiatorFilterIds = iids;
+            if (prev != null) {
+                initiatorFilter.setValue(initiators.stream()
                         .filter(u -> Objects.equals(u.getId(), prev.getId()))
                         .findFirst().orElse(null));
             }

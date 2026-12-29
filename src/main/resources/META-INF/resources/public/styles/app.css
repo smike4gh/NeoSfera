@@ -333,8 +333,39 @@ body {
   border: 1px solid var(--app-border);
   border-radius: var(--app-radius);
   box-shadow: var(--app-shadow);
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
   box-sizing: border-box;
+}
+
+.assignee-cell {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.assignee-cell .assignee-name,
+.assignee-cell .assignee-role {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.assignee-name {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.task-title,
+.task-desc {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.task-desc {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .app-table-card vaadin-grid {
