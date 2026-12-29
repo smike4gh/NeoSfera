@@ -1010,3 +1010,23 @@ vaadin-combo-box.status-combo-done::part(input-field) {
   border-color: color-mix(in srgb, light-dark(#15803d, #4ade80) 45%, var(--app-border));
   color: light-dark(#15803d, #4ade80);
 }
+/* Compact cells and header cells wrap instead of truncating long column titles */
+.app-table-card vaadin-grid::part(cell),
+.app-table-card vaadin-grid::part(header-cell) {
+  padding: 6px 8px;
+}
+
+.app-table-card vaadin-grid::part(header-cell) {
+  white-space: normal;
+  line-height: 1.2;
+  font-size: 12px;
+}
+
+/* Keep task table readable: wide table scrolls horizontally inside the card */
+.app-table-card vaadin-grid.tasks-grid {
+  min-width: 1600px;
+}
+
+.app-table-card vaadin-grid vaadin-button {
+  white-space: nowrap;
+}

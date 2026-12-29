@@ -180,6 +180,7 @@ public class MainView extends BaseView {
     }
 
     private Grid<Task> buildGrid(AppUser user) {
+        grid.addClassName("tasks-grid");
         grid.setWidthFull();
         grid.setHeight("auto");
         grid.setAllRowsVisible(true);
@@ -187,7 +188,7 @@ public class MainView extends BaseView {
         grid.addColumn(t -> t.getNumber() == null ? "" : t.getNumber())
                 .setHeader("№").setSortable(true)
                 .setComparator(t -> t.getNumber() == null ? Long.MAX_VALUE : t.getNumber())
-                .setWidth("60px").setFlexGrow(0);
+                .setWidth("55px").setFlexGrow(0);
 
         grid.addComponentColumn(task -> {
             boolean canChange = service.canChangeStatus(task, user)
@@ -197,7 +198,7 @@ public class MainView extends BaseView {
                 status.setItems(TaskStatus.values());
                 status.setItemLabelGenerator(TaskStatus::getLabel);
                 status.setValue(task.getStatus());
-                status.setWidth("126px");
+                status.setWidth("120px");
                 status.addClassName("status-combo");
                 if (task.getStatus() == TaskStatus.DONE) {
                     status.addClassName("status-combo-done");
@@ -280,7 +281,7 @@ public class MainView extends BaseView {
             }
             ProgressBar bar = new ProgressBar();
             bar.setValue((double) st[1] / st[0]);
-            bar.setMinWidth("90px");
+            bar.setMinWidth("40px");
             bar.getStyle().set("margin", "0");
             Span text = new Span(st[1] + "/" + st[0]);
             text.getStyle()
@@ -291,7 +292,7 @@ public class MainView extends BaseView {
             progress.setSpacing(false);
             progress.getStyle().set("gap", "6px");
             return progress;
-        }).setHeader("Прогресс").setWidth("95px").setFlexGrow(0);
+        }).setHeader("Прогресс").setWidth("104px").setFlexGrow(0);
 
         grid.addComponentColumn(task -> {
             Span badge = new Span(task.getPriority().getLabel());
@@ -299,7 +300,7 @@ public class MainView extends BaseView {
             badge.addClassName(priorityBadgeClass(task.getPriority()));
             return badge;
         }).setHeader("Приоритет").setSortable(true)
-                .setComparator(t -> t.getPriority().ordinal()).setWidth("112px").setFlexGrow(0);
+                .setComparator(t -> t.getPriority().ordinal()).setWidth("126px").setFlexGrow(0);
 
         grid.addComponentColumn(task -> {
             Span due = new Span(task.getDueDate() == null ? "—" : DATE_FMT.format(task.getDueDate()));
@@ -318,7 +319,13 @@ public class MainView extends BaseView {
             return due;
         }).setHeader("Срок").setSortable(true)
                 .setComparator(t -> t.getDueDate() == null ? LocalDate.MAX : t.getDueDate())
-                .setWidth("98px").setFlexGrow(0);
+                .setWidth("112px").setFlexGrow(0);
+
+        grid.addColumn(task -> task.getCompletedAt() == null ? "—" : DATE_FMT.format(task.getCompletedAt().toLocalDate()))
+                .setHeader("Дата исполнения").setSortable(true)
+                .setComparator(t -> t.getCompletedAt() == null
+                        ? LocalDate.MAX : t.getCompletedAt().toLocalDate())
+                .setWidth("134px").setFlexGrow(0);
 
         grid.addComponentColumn(task -> {
             AppUser assignee = task.getAssignee();
@@ -335,7 +342,7 @@ public class MainView extends BaseView {
             return box;
         }).setHeader("Исполнитель").setSortable(true)
                 .setComparator(t -> t.getAssignee() == null ? "" : t.getAssignee().displayName())
-                .setWidth("210px").setFlexGrow(0);
+                .setWidth("185px").setFlexGrow(0);
 
         grid.addComponentColumn(task -> {
             AppUser creator = task.getCreatedBy();
@@ -347,7 +354,7 @@ public class MainView extends BaseView {
             return name;
         }).setHeader("Инициатор").setSortable(true)
                 .setComparator(t -> t.getCreatedBy() == null ? "" : t.getCreatedBy().displayName())
-                .setWidth("190px").setFlexGrow(0);
+                .setWidth("175px").setFlexGrow(0);
 
         grid.addComponentColumn(task -> {
             long count = service.commentCount(task);
@@ -362,7 +369,7 @@ public class MainView extends BaseView {
                     ? "Комментарии (" + count + ")" : "Комментарии");
             btn.addClickListener(e -> openComments(task, user));
             return btn;
-        }).setHeader("").setWidth("62px").setFlexGrow(0);
+        }).setHeader("").setWidth("58px").setFlexGrow(0);
 
         grid.addComponentColumn(task -> {
             if (!service.canEdit(task, user)) {
@@ -373,7 +380,7 @@ public class MainView extends BaseView {
             edit.addClassName("app-action-btn");
             edit.addClickListener(e -> openTaskDialog(task, user));
             return edit;
-        }).setHeader("").setAutoWidth(true).setFlexGrow(0);
+        }).setHeader("").setWidth("108px").setFlexGrow(0);
 
         grid.addComponentColumn(task -> {
             if (!service.isArchivable(task, user)) {
@@ -387,7 +394,7 @@ public class MainView extends BaseView {
                 refresh(currentUsers.get());
             });
             return archive;
-        }).setHeader("").setAutoWidth(true).setFlexGrow(0);
+        }).setHeader("").setWidth("112px").setFlexGrow(0);
 
         return grid;
     }

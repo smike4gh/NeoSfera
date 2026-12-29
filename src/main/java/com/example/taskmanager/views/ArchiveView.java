@@ -95,6 +95,12 @@ public class ArchiveView extends BaseView {
         grid.addColumn(t -> t.getDueDate() == null ? "—" : t.getDueDate().format(DATE_FMT))
                 .setHeader("Срок").setAutoWidth(true).setFlexGrow(0);
 
+        grid.addColumn(t -> t.getCompletedAt() == null ? "—" : t.getCompletedAt().format(DATE_FMT))
+                .setHeader("Дата исполнения").setSortable(true)
+                .setComparator(t -> t.getCompletedAt() == null
+                        ? java.time.LocalDateTime.MAX : t.getCompletedAt())
+                .setAutoWidth(true).setFlexGrow(0);
+
         grid.addComponentColumn(task -> {
             if (!service.canRestore(task, currentUsers.get())) {
                 return new Span("");
