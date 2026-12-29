@@ -132,7 +132,7 @@ public class MainView extends BaseView {
     }
 
     private HorizontalLayout buildToolbar() {
-        filterBox.setItems("Все", "Активные", "В работе", "Выполненные");
+        filterBox.setItems("Все", "Активные", "В работе", "Выполненные", "Просрочено");
         filterBox.setValue("Все");
         filterBox.setWidth("190px");
         filterBox.addValueChangeListener(e -> {
@@ -726,12 +726,13 @@ public class MainView extends BaseView {
         long done = visible.stream().filter(Task::isDone).count();
         long overdue = visible.stream().filter(Task::isOverdue).count();
         long inProgress = visible.stream().filter(t -> t.getStatus() == TaskStatus.IN_PROGRESS).count();
+        String currentFilter = filterBox.getValue() == null ? "Все" : filterBox.getValue();
         statsRow.removeAll();
-        statsRow.add(statChip("Всего", visible.size(), ""),
-                statChip("Активные", active, "stat-active"),
-                statChip("В работе", inProgress, "stat-progress"),
-                statChip("Выполнено", done, "stat-done"),
-                statChip("Просрочено", overdue, "stat-overdue"));
+        statsRow.add(statChip("Всего", visible.size(), "", "Все", currentFilter),
+                statChip("Активные", active, "stat-active", "Активные", currentFilter),
+                statChip("В работе", inProgress, "stat-progress", "В работе", currentFilter),
+                statChip("Выполнено", done, "stat-done", "Выполненные", currentFilter),
+                statChip("Просрочено", overdue, "stat-overdue", "Просрочено", currentFilter));
     }
 
     /** Keeps assignee/parent filter options in sync with the tasks this user can see. */
@@ -791,6 +792,8 @@ public class MainView extends BaseView {
                 return task.getStatus() == TaskStatus.IN_PROGRESS;
             case "Выполненные":
                 return task.isDone();
+            case "Просрочено":
+                return task.isOverdue();
             default:
                 return true;
         }
@@ -872,18 +875,38 @@ public class MainView extends BaseView {
         }
     }
 
-    private static Div statChip(String label, long value, String variant) {
+    private Div statChip(String label, long value, String variant,
+                         String targetFilter, String currentFilter) {
         Div chip = new Div();
         chip.addClassName("stat-chip");
         if (variant != null && !variant.isEmpty()) {
             chip.addClassName(variant);
+        }
+        if (targetFilter.equals(currentFilter)) {
+            chip.addClassName("stat-chip-active");
         }
         Span val = new Span(String.valueOf(value));
         val.addClassName("stat-value");
         Span lab = new Span(label);
         lab.addClassName("stat-label");
         chip.add(val, lab);
+        chip.getElement().setAttribute("role", "button");
+        chip.getElement().setAttribute("tabindex", "0");
+        chip.getElement().setAttribute("aria-label", "Фильтр: " + label);
+        chip.addClickListener(e -> applyStatFilter(targetFilter));
         return chip;
+    }
+
+    /** Applies the filter matching a clicked statistic card and refreshes the list. */
+    private void applyStatFilter(String targetFilter) {
+        AppUser user = currentUsers.get();
+        if (user == null) {
+            return;
+        }
+        if (!Objects.equals(filterBox.getValue(), targetFilter)) {
+            filterBox.setValue(targetFilter);
+        }
+        refresh(user);
     }
 
     private static String statusBadgeClass(TaskStatus status) {
