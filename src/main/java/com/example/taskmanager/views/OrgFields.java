@@ -117,7 +117,7 @@ public class OrgFields {
         Cluster c = link == null ? null : match(clusterItems, link.getCluster(), Cluster::getId);
         cluster.setValue(c);
 
-        List<Team> teamItems = filteredTeams(c);
+        List<Team> teamItems = filteredTeams(s, c);
         team.setItems(teamItems);
         Team t = link == null ? null : match(teamItems, link.getTeam(), Team::getId);
         team.setValue(t);
@@ -189,7 +189,7 @@ public class OrgFields {
     }
 
     private void refreshTeams() {
-        List<Team> items = filteredTeams(cluster.getValue());
+        List<Team> items = filteredTeams(stream.getValue(), cluster.getValue());
         loading = true;
         Team current = team.getValue();
         team.setItems(items);
@@ -231,7 +231,7 @@ public class OrgFields {
             result.addAll(allStreams());
         } else {
             for (Stream s : allStreams()) {
-                if (s.getDivision() == null || d.getId().equals(s.getDivision().getId())) {
+                if (s.getDivision() != null && d.getId().equals(s.getDivision().getId())) {
                     result.add(s);
                 }
             }
@@ -246,7 +246,7 @@ public class OrgFields {
             result.addAll(allClusters());
         } else {
             for (Cluster c : allClusters()) {
-                if (c.getStream() == null || s.getId().equals(c.getStream().getId())) {
+                if (c.getStream() != null && s.getId().equals(c.getStream().getId())) {
                     result.add(c);
                 }
             }
@@ -255,16 +255,31 @@ public class OrgFields {
         return result;
     }
 
-    private List<Team> filteredTeams(Cluster c) {
+    /**
+     * Teams of the selected cluster, or — when the stream has no cluster (e.g. КИБ, СМБ) —
+     * teams attached directly to the selected stream. Without stream/cluster filters all teams.
+     */
+    private List<Team> filteredTeams(Stream s, Cluster c) {
         List<Team> result = new ArrayList<>();
-        if (c == null || c.getId() == null) {
-            result.addAll(allTeams());
-        } else {
+        if (c != null && c.getId() != null) {
             for (Team t : allTeams()) {
-                if (t.getCluster() == null || c.getId().equals(t.getCluster().getId())) {
+                if (t.getCluster() != null && c.getId().equals(t.getCluster().getId())) {
                     result.add(t);
                 }
             }
+        } else if (s != null && s.getId() != null) {
+            for (Team t : allTeams()) {
+                boolean matchesStream = t.getStream() != null && s.getId().equals(t.getStream().getId());
+                if (!matchesStream && t.getStream() == null && t.getCluster() != null
+                        && t.getCluster().getStream() != null) {
+                    matchesStream = s.getId().equals(t.getCluster().getStream().getId());
+                }
+                if (matchesStream) {
+                    result.add(t);
+                }
+            }
+        } else {
+            result.addAll(allTeams());
         }
         result.sort(Comparator.comparing(Team::getId));
         return result;

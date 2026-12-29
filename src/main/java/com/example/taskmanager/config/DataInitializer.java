@@ -136,6 +136,65 @@ public class DataInitializer implements CommandLineRunner {
             "Фронтальные системы зарубежных филиалов прикладное сопровождение",
             "ЭДО КИБ прикладное сопровождение"
     };
+    /** Иерархия оргструктуры по файлу PositionReport: Управление → Стрим → Кластер → Команда. */
+    private static final String ORG_DIVISION_NAME =
+            "Управление сопровождения и эксплуатации систем корпоративного бизнеса";
+    private static final String[] ORG_HIERARCHY_STREAMS = {STREAM_BROKER, STREAM_KIB, STREAM_SMB};
+    private static final String[] ORG_HIERARCHY_CLUSTERS = {CLUSTER_BROKER, CLUSTER_INVEST, CLUSTER_CRM};
+    /** {стрим, кластер или "-", команда} — 50 уникальных команд (повторения из файла отброшены). */
+    private static final String[][] ORG_TEAM_HIERARCHY = {
+            {"Сопровождение брокерских, инвестиционных, кредитных и CRM-сервисов (УСиЭСКБ)", "Брокерское обслуживание", "Поддержка мобильных решений брокерского бизнеса"},
+            {"Сопровождение брокерских, инвестиционных, кредитных и CRM-сервисов (УСиЭСКБ)", "Брокерское обслуживание", "Поддержка бэк-офисных операций брокерского бизнеса"},
+            {"Сопровождение брокерских, инвестиционных, кредитных и CRM-сервисов (УСиЭСКБ)", "Инвестиционный и кредитно-депозитный бизнес", "Поддержка процессов кредитных рисков"},
+            {"Сопровождение брокерских, инвестиционных, кредитных и CRM-сервисов (УСиЭСКБ)", "Кластер корпоративного CRM и сервисов управления данными ЮЛ", "Поддержка Портала корпоративного бизнеса"},
+            {"Сопровождение брокерских, инвестиционных, кредитных и CRM-сервисов (УСиЭСКБ)", "Брокерское обслуживание", "Поддержка торговых решений брокерского бизнеса"},
+            {"Сопровождение брокерских, инвестиционных, кредитных и CRM-сервисов (УСиЭСКБ)", "Инвестиционный и кредитно-депозитный бизнес", "Поддержка кредитно-депозитного бизнеса"},
+            {"Сопровождение брокерских, инвестиционных, кредитных и CRM-сервисов (УСиЭСКБ)", "Брокерское обслуживание", "Поддержка торговых платформ брокерского бизнеса"},
+            {"Сопровождение брокерских, инвестиционных, кредитных и CRM-сервисов (УСиЭСКБ)", "Инвестиционный и кредитно-депозитный бизнес", "Сопровождение сервисов депозитария"},
+            {"Сопровождение брокерских, инвестиционных, кредитных и CRM-сервисов (УСиЭСКБ)", "Кластер корпоративного CRM и сервисов управления данными ЮЛ", "Поддержка пользователей корпоративного CRM"},
+            {"Сопровождение брокерских, инвестиционных, кредитных и CRM-сервисов (УСиЭСКБ)", "Инвестиционный и кредитно-депозитный бизнес", "Поддержка сервисов AXIOMA"},
+            {"Сопровождение брокерских, инвестиционных, кредитных и CRM-сервисов (УСиЭСКБ)", "Кластер корпоративного CRM и сервисов управления данными ЮЛ", "Стрим Сопровождение брокерских, инвестиционных, кредитных и CRM-сервисов (УСиЭСКБ)"},
+            {"Сопровождение брокерских, инвестиционных, кредитных и CRM-сервисов (УСиЭСКБ)", "Инвестиционный и кредитно-депозитный бизнес", "Поддержка систем торгового зала"},
+            {"Сопровождение брокерских, инвестиционных, кредитных и CRM-сервисов (УСиЭСКБ)", "Брокерское обслуживание", "Поддержка онбординга клиентов брокерского бизнеса"},
+            {"Сопровождение брокерских, инвестиционных, кредитных и CRM-сервисов (УСиЭСКБ)", "Брокерское обслуживание", "Поддержка движения денежных средств брокерского бизнеса"},
+            {"Сопровождение брокерских, инвестиционных, кредитных и CRM-сервисов (УСиЭСКБ)", "Инвестиционный и кредитно-депозитный бизнес", "Поддержка Digital Credit"},
+            {"Сопровождение брокерских, инвестиционных, кредитных и CRM-сервисов (УСиЭСКБ)", "Брокерское обслуживание", "Поддержка сервисов коммуникаций брокерского бизнеса"},
+            {"Сопровождение брокерских, инвестиционных, кредитных и CRM-сервисов (УСиЭСКБ)", "Инвестиционный и кредитно-депозитный бизнес", "Поддержка бэк-офиса инвестиционного бизнеса"},
+            {"Сопровождение брокерских, инвестиционных, кредитных и CRM-сервисов (УСиЭСКБ)", "Брокерское обслуживание", "Дежурная смена брокерского обслуживания"},
+            {"Сопровождение брокерских, инвестиционных, кредитных и CRM-сервисов (УСиЭСКБ)", "Кластер корпоративного CRM и сервисов управления данными ЮЛ", "Поддержка МДМ ЮЛ"},
+            {"Сопровождение брокерских, инвестиционных, кредитных и CRM-сервисов (УСиЭСКБ)", "Брокерское обслуживание", "Поддержка оркестрации операций брокерского бизнеса"},
+            {"Сопровождение брокерских, инвестиционных, кредитных и CRM-сервисов (УСиЭСКБ)", "Брокерское обслуживание", "Поддержка движения ценных бумаг брокерского бизнеса"},
+            {"Сопровождение брокерских, инвестиционных, кредитных и CRM-сервисов (УСиЭСКБ)", "Кластер корпоративного CRM и сервисов управления данными ЮЛ", "Команда управления стрима Сопровождение брокерских, инвестиционных, кредитных и CRM-сервисов (УСиЭСКБ)"},
+            {"Сопровождение систем КИБ (УСиЭСКБ)", "-", "Стрим Сопровождение систем КИБ (УСиЭСКБ)"},
+            {"Сопровождение систем КИБ (УСиЭСКБ)", "-", "Дежурная смена КИБ"},
+            {"Сопровождение систем КИБ (УСиЭСКБ)", "-", "Поддержка клиентов ДБО ЮЛ 2"},
+            {"Сопровождение систем КИБ (УСиЭСКБ)", "-", "Поддержка клиентов ДБО ЮЛ 1"},
+            {"Сопровождение систем КИБ (УСиЭСКБ)", "-", "Онбординг КИБ прикладное сопровождение"},
+            {"Сопровождение систем КИБ (УСиЭСКБ)", "-", "Фронтальные системы зарубежных филиалов прикладное сопровождение"},
+            {"Сопровождение систем КИБ (УСиЭСКБ)", "-", "Интернет банк КИБ прикладное сопровождение"},
+            {"Сопровождение систем КИБ (УСиЭСКБ)", "-", "Кассовые и казначейские операции КИБ прикладное сопровождение"},
+            {"Сопровождение систем КИБ (УСиЭСКБ)", "-", "Рублевые платежи КИБ прикладное сопровождение"},
+            {"Сопровождение систем КИБ (УСиЭСКБ)", "-", "ВРКО КИБ прикладное сопровождение"},
+            {"Сопровождение систем КИБ (УСиЭСКБ)", "-", "ЭДО КИБ прикладное сопровождение"},
+            {"Сопровождение систем КИБ (УСиЭСКБ)", "-", "Депозиты КИБ прикладное сопровождение"},
+            {"Сопровождение систем КИБ (УСиЭСКБ)", "-", "Команда управления стрима Сопровождение систем КИБ (УСиЭСКБ)"},
+            {"Сопровождение систем СМБ (УСиЭСКБ)", "-", "Регулярный бизнес прикладное сопровождение"},
+            {"Сопровождение систем СМБ (УСиЭСКБ)", "-", "Дежурная смена СМБ"},
+            {"Сопровождение систем СМБ (УСиЭСКБ)", "-", "ФРКК прикладное сопровождение"},
+            {"Сопровождение систем СМБ (УСиЭСКБ)", "-", "Тарифы и пакетные продукты"},
+            {"Сопровождение систем СМБ (УСиЭСКБ)", "-", "Интернет Банк прикладное сопровождение"},
+            {"Сопровождение систем СМБ (УСиЭСКБ)", "-", "Гарантии и кредитные процессы прикладное сопровождение"},
+            {"Сопровождение систем СМБ (УСиЭСКБ)", "-", "Онбординг прикладное сопровождение"},
+            {"Сопровождение систем СМБ (УСиЭСКБ)", "-", "Поддержка клиентов ДБО ЮЛ СМБ"},
+            {"Сопровождение систем СМБ (УСиЭСКБ)", "-", "Сопровождение продуктов срочного привлечения"},
+            {"Сопровождение систем СМБ (УСиЭСКБ)", "-", "Стрим Сопровождение систем СМБ (УСиЭСКБ)"},
+            {"Сопровождение систем СМБ (УСиЭСКБ)", "-", "Мобильный банк и электронная коммерция прикладное сопровождение"},
+            {"Сопровождение систем СМБ (УСиЭСКБ)", "-", "Сопровождение процессов ВЭД"},
+            {"Сопровождение систем СМБ (УСиЭСКБ)", "-", "Агентский канал и сервисы для бизнеса прикладное сопровождение"},
+            {"Сопровождение систем СМБ (УСиЭСКБ)", "-", "Команда управления стрима Сопровождение систем СМБ (УСиЭСКБ)"},
+            {"Сопровождение систем СМБ (УСиЭСКБ)", "-", "АРМ КЦ и Лиды ЮЛ прикладное сопровождение"},
+    };
+
     private static final String[] RETIRED_TEAM_NAMES = {
             "Команда корпоративных продаж", "Команда розничных продаж",
             "Команда маркетинга", "Команда управления"
@@ -188,6 +247,7 @@ public class DataInitializer implements CommandLineRunner {
         migrateStreamsAndClusters();
         migrateTeamRoles();
         migrateTeams();
+        applyOrgHierarchy();
         applyDictionaryComments();
         migrateUserDictionaries();
         migrateUserOrgLinks();
@@ -393,6 +453,116 @@ public class DataInitializer implements CommandLineRunner {
         });
     }
 
+    /**
+     * Applies the org-structure hierarchy from PositionReport:
+     * Управление → Стрим → Кластер → Команда. Idempotent; also aligns existing
+     * user org links with the team's stream and cluster.
+     */
+    private void applyOrgHierarchy() {
+        Division division = divisionRepository.findByName(ORG_DIVISION_NAME).orElse(null);
+        if (division == null) {
+            log.warn("Не найдено управление для иерархии оргструктуры: {}", ORG_DIVISION_NAME);
+            return;
+        }
+        int streamsChanged = 0;
+        for (String streamName : ORG_HIERARCHY_STREAMS) {
+            Stream stream = streamRepository.findByName(streamName).orElse(null);
+            if (stream == null) {
+                continue;
+            }
+            boolean same = stream.getDivision() != null
+                    && division.getId() != null
+                    && division.getId().equals(stream.getDivision().getId());
+            if (!same) {
+                stream.setDivision(division);
+                streamRepository.save(stream);
+                streamsChanged++;
+            }
+        }
+        Stream broker = streamRepository.findByName(STREAM_BROKER).orElse(null);
+        int clustersChanged = 0;
+        if (broker != null) {
+            for (String clusterName : ORG_HIERARCHY_CLUSTERS) {
+                Cluster cluster = clusterRepository.findByName(clusterName).orElse(null);
+                if (cluster == null) {
+                    continue;
+                }
+                boolean same = cluster.getStream() != null
+                        && broker.getId() != null
+                        && broker.getId().equals(cluster.getStream().getId());
+                if (!same) {
+                    cluster.setStream(broker);
+                    clusterRepository.save(cluster);
+                    clustersChanged++;
+                }
+            }
+        }
+        int teamsChanged = 0;
+        for (String[] row : ORG_TEAM_HIERARCHY) {
+            String streamName = row[0];
+            String clusterName = "-".equals(row[1]) ? null : row[1];
+            String teamName = row[2];
+            Team team = teamRepository.findByName(teamName).orElse(null);
+            Stream stream = streamRepository.findByName(streamName).orElse(null);
+            Cluster cluster = clusterName == null ? null : clusterRepository.findByName(clusterName).orElse(null);
+            if (team == null || stream == null) {
+                log.warn("Иерархия оргструктуры: не найдена команда/стрим '{}' / '{}'", teamName, streamName);
+                continue;
+            }
+            boolean changed = false;
+            if (team.getStream() == null || stream.getId() == null
+                    || !stream.getId().equals(team.getStream().getId())) {
+                team.setStream(stream);
+                changed = true;
+            }
+            Long currentClusterId = team.getCluster() == null ? null : team.getCluster().getId();
+            Long targetClusterId = cluster == null ? null : cluster.getId();
+            if (!java.util.Objects.equals(currentClusterId, targetClusterId)) {
+                team.setCluster(cluster);
+                changed = true;
+            }
+            if (changed) {
+                teamRepository.save(team);
+                teamsChanged++;
+            }
+        }
+        int linksChanged = 0;
+        for (UserOrgLink link : orgLinkRepository.findAll()) {
+            Team team = link.getTeam();
+            if (team == null) {
+                continue;
+            }
+            Stream targetStream = team.getStream();
+            Cluster targetCluster = team.getCluster();
+            Division targetDivision = targetStream == null ? null : targetStream.getDivision();
+            boolean changed = false;
+            Long currentDivisionId = link.getDivision() == null ? null : link.getDivision().getId();
+            Long targetDivisionId = targetDivision == null ? null : targetDivision.getId();
+            Long currentStreamId = link.getStream() == null ? null : link.getStream().getId();
+            Long targetStreamId = targetStream == null ? null : targetStream.getId();
+            Long currentClusterId = link.getCluster() == null ? null : link.getCluster().getId();
+            Long targetClusterId = targetCluster == null ? null : targetCluster.getId();
+            if (targetDivisionId != null && !java.util.Objects.equals(currentDivisionId, targetDivisionId)) {
+                link.setDivision(targetDivision);
+                changed = true;
+            }
+            if (targetStreamId != null && !java.util.Objects.equals(currentStreamId, targetStreamId)) {
+                link.setStream(targetStream);
+                changed = true;
+            }
+            if (!java.util.Objects.equals(currentClusterId, targetClusterId)) {
+                link.setCluster(targetCluster);
+                changed = true;
+            }
+            if (changed) {
+                orgLinkRepository.save(link);
+                linksChanged++;
+            }
+        }
+        log.info("Оргструктура: управлений={}, стримов обновлено={}, кластеров обновлено={}, команд обновлено={}, связок пользователей обновлено={}",
+                1, streamsChanged, clustersChanged, teamsChanged, linksChanged);
+    }
+
     /** Комментарии к таблицам-справочникам для удобства просмотра в БД. */
     private void applyDictionaryComments() {
         String[] sqls = {
@@ -410,6 +580,7 @@ public class DataInitializer implements CommandLineRunner {
                 "COMMENT ON TABLE teams IS 'Справочник «Команда»'",
                 "COMMENT ON COLUMN teams.name IS 'Наименование команды'",
                 "COMMENT ON COLUMN teams.description IS 'Описание'",
+                "COMMENT ON COLUMN teams.stream_id IS 'Стрим, к которому относится команда'",
                 "COMMENT ON COLUMN teams.cluster_id IS 'Кластер, к которому относится команда'",
                 "COMMENT ON TABLE team_roles IS 'Справочник «Роли в команде»'",
                 "COMMENT ON COLUMN team_roles.name IS 'Наименование роли в команде'",
@@ -887,22 +1058,25 @@ public class DataInitializer implements CommandLineRunner {
             return;
         }
         Stream kib = streamRepository.findByName(STREAM_KIB).orElse(null);
-        Cluster broker = clusterRepository.findByName(CLUSTER_BROKER).orElse(null);
         Team team = teamRepository.findByName("ВРКО КИБ прикладное сопровождение").orElse(null);
         TeamRole leader = teamRoleRepository.findByName("Лидер команды").orElse(null);
         if (kib == null || team == null || leader == null) {
             return;
         }
+        Stream targetStream = team.getStream() != null ? team.getStream() : kib;
+        Cluster targetCluster = team.getStream() != null ? team.getCluster() : null;
         for (UserOrgLink link : orgLinkRepository.findByUserIdOrderByIdAsc(manager.getId())) {
             Long streamId = link.getStream() == null ? null : link.getStream().getId();
             Long teamId = link.getTeam() == null ? null : link.getTeam().getId();
             Long clusterId = link.getCluster() == null ? null : link.getCluster().getId();
-            if (kib.getId().equals(streamId) && team.getId().equals(teamId)
-                    && (broker == null || broker.getId().equals(clusterId))) {
+            Long targetClusterId = targetCluster == null ? null : targetCluster.getId();
+            if (targetStream.getId().equals(streamId) && team.getId().equals(teamId)
+                    && java.util.Objects.equals(targetClusterId, clusterId)) {
                 return;
             }
         }
-        orgLinkRepository.save(new UserOrgLink(manager, null, kib, broker, team, leader));
+        Division division = targetStream.getDivision();
+        orgLinkRepository.save(new UserOrgLink(manager, division, targetStream, targetCluster, team, leader));
         log.info("Руководителю '{}' добавлена связка для команды '{}'", manager.getUsername(), team.getName());
     }
 
@@ -915,10 +1089,16 @@ public class DataInitializer implements CommandLineRunner {
             return;
         }
         OrgValues v = resolveOrganization(streamName, role);
-        if (v.stream == null || v.team == null || v.teamRole == null) {
+        if (v.team == null || v.teamRole == null) {
             return;
         }
-        orgLinkRepository.save(new UserOrgLink(user, v.division, v.stream, v.cluster, v.team, v.teamRole));
+        Stream stream = v.team.getStream() != null ? v.team.getStream() : v.stream;
+        if (stream == null) {
+            return;
+        }
+        Division division = stream.getDivision() != null ? stream.getDivision() : v.division;
+        Cluster cluster = v.team.getStream() != null ? v.team.getCluster() : v.cluster;
+        orgLinkRepository.save(new UserOrgLink(user, division, stream, cluster, v.team, v.teamRole));
     }
 
     private void saveTask(String title, String description, Priority priority, LocalDate dueDate,
