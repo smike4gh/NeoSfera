@@ -325,7 +325,7 @@ public class UsersView extends BaseView {
                 && (actor.getRole() == Role.ADMIN || actor.getRole() == Role.MANAGER)) {
             Button resetPassword = new Button("Сбросить пароль", new Icon(VaadinIcon.REFRESH));
             resetPassword.addClassName("reset-password-btn");
-            Span resetHint = new Span("Сгенерирует временный пароль и отправит его пользователю через таблицу уведомлений");
+            Span resetHint = new Span("Сгенерирует временный пароль и отправит его пользователю.");
             resetHint.getStyle().set("font-size", "12px")
                     .set("color", "var(--lumo-secondary-text-color)");
             Span resetStatus = new Span();
@@ -339,12 +339,10 @@ public class UsersView extends BaseView {
                 existing.setPassword(passwordEncoder.encode(temp));
                 existing.setPasswordChangedAt(LocalDateTime.now());
                 users.save(existing);
-                String by = actor.getRole() == Role.ADMIN ? "Администратор" : "Руководитель";
                 notificationEvents.notifyUser(existing,
-                        by + " сбросил ваш пароль. Новый временный пароль: " + temp
+                        "Ваш пароль сброшен. Новый временный пароль: " + temp
                                 + ". Смените его после входа в профиле.");
-                resetStatus.setText("Пароль сброшен. Уведомление для " + existing.getUsername()
-                        + " добавлено в таблицу уведомлений.");
+                resetStatus.setText("Пароль сброшен.");
                 resetStatus.getStyle().set("color", "var(--lumo-success-text-color)");
                 resetStatus.setVisible(true);
             });
