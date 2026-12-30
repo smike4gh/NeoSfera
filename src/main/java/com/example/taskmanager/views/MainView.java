@@ -667,6 +667,17 @@ public class MainView extends BaseView {
                     .filter(p -> task.getParent().getId().equals(p.getId()))
                     .findFirst().ifPresent(parent::setValue);
         }
+        if (creating) {
+            parent.addValueChangeListener(ev -> {
+                if (ev.isFromClient() && ev.getValue() != null) {
+                    Task source = ev.getValue();
+                    title.setValue(source.getTitle() == null ? "" : source.getTitle());
+                    description.setValue(source.getDescription() == null ? "" : source.getDescription());
+                    priority.setValue(source.getPriority() == null ? Priority.MEDIUM : source.getPriority());
+                    due.setValue(source.getDueDate());
+                }
+            });
+        }
 
         final OrgFilterFields multi = creating
                 ? new OrgFilterFields(divisionRepo, streamRepo, clusterRepo, teamRepo, teamRoleRepo, user)
