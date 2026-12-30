@@ -412,6 +412,14 @@ public class MainView extends BaseView {
                 edit.getElement().setAttribute("aria-label", "Изменить");
                 edit.addClickListener(e -> openTaskDialog(task, user));
                 actions.add(edit);
+            } else if (service.canView(task, user)) {
+                Button view = new Button(new Icon(VaadinIcon.EYE));
+                view.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_SMALL);
+                view.addClassName("app-ghost");
+                view.getElement().setAttribute("title", "Просмотр");
+                view.getElement().setAttribute("aria-label", "Просмотр");
+                view.addClickListener(e -> openTaskDialog(task, user, true));
+                actions.add(view);
             }
             if (service.isArchivable(task, user)) {
                 Button archive = new Button(new Icon(VaadinIcon.ARCHIVE));
@@ -522,14 +530,20 @@ public class MainView extends BaseView {
     }
 
     private void openTaskDialog(Task task, AppUser user) {
+        openTaskDialog(task, user, false);
+    }
+
+    private void openTaskDialog(Task task, AppUser user, boolean readOnly) {
         boolean creating = task == null;
-        if (creating ? !service.canCreate(user) : !service.canEdit(task, user)) {
+        if (creating ? !service.canCreate(user)
+                : (readOnly ? !service.canView(task, user) : !service.canEdit(task, user))) {
             return;
         }
         Dialog dialog = new Dialog();
         dialog.setWidth("min(760px, 95vw)");
         dialog.setHeaderTitle(creating ? "Новая задача"
-                : "Задача № " + (task.getNumber() == null ? task.getId() : task.getNumber())
+                : (readOnly ? "Просмотр задачи № " : "Задача № ")
+                + (task.getNumber() == null ? task.getId() : task.getNumber())
                 + ": " + task.getTitle());
 
         TextField title = new TextField("Название");
@@ -641,10 +655,13 @@ public class MainView extends BaseView {
         Button save = new Button("Сохранить");
         save.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
         save.addClassName("app-primary");
-        Button cancel = new Button("Отмена", e -> dialog.close());
+        Button cancel = new Button(readOnly ? "Закрыть" : "Отмена", e -> dialog.close());
         cancel.addClassName("app-ghost");
+        if (readOnly) {
+            save.setVisible(false);
+        }
 
-        save.addClickListener(e -> {
+        if (!readOnly) save.addClickListener(e -> {
             String newTitle = title.getValue() == null ? "" : title.getValue().trim();
             boolean hasMultiFilter = creating && multi != null;
             String problem = null;
@@ -719,6 +736,18 @@ public class MainView extends BaseView {
             dialog.close();
             refresh(currentUsers.get());
         });
+
+        if (readOnly) {
+            title.setReadOnly(true);
+            description.setReadOnly(true);
+            priority.setReadOnly(true);
+            due.setReadOnly(true);
+            assignee.setReadOnly(true);
+            parent.setReadOnly(true);
+            if (status != null) {
+                status.setReadOnly(true);
+            }
+        }
 
         FormLayout form = new FormLayout();
         form.addClassName("app-form");

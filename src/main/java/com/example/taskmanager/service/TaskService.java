@@ -196,6 +196,23 @@ public class TaskService {
         return task.isArchived() && task.getParent() == null && sameUser(task.getCreatedBy(), user);
     }
 
+    /**
+     * Viewing the task card in read-only mode follows task visibility:
+     * ADMIN — any task; MANAGER — assigned or created by them; EXECUTOR — assigned to them.
+     */
+    public boolean canView(Task task, AppUser user) {
+        if (task == null || user == null) {
+            return false;
+        }
+        if (user.getRole() == Role.ADMIN) {
+            return true;
+        }
+        if (user.getRole() == Role.MANAGER) {
+            return sameUser(task.getAssignee(), user) || sameUser(task.getCreatedBy(), user);
+        }
+        return sameUser(task.getAssignee(), user);
+    }
+
     /** Edit rights: an administrator or the task's creator. */
     public boolean canEdit(Task task, AppUser user) {
         if (task == null || user == null) {
