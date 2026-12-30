@@ -79,6 +79,7 @@ public class MainView extends BaseView {
     private final ComboBox<AppUser> assigneeFilter = new ComboBox<>("Исполнитель");
     private final ComboBox<AppUser> initiatorFilter = new ComboBox<>("Инициатор");
     private final ComboBox<Task> parentFilter = new ComboBox<>("Родительская задача");
+    private final ComboBox<String> managerRoleFilter = new ComboBox<>("Фильтр");
     private String currentFilter = "Все";
     private List<Long> assigneeFilterIds = List.of();
     private List<Long> initiatorFilterIds = List.of();
@@ -137,7 +138,8 @@ public class MainView extends BaseView {
     }
 
     private HorizontalLayout buildToolbar(AppUser user) {
-        boolean executor = user != null && user.getRole() == Role.EXECUTOR;
+        boolean roleFilterAllowed = user != null
+                && (user.getRole() == Role.MANAGER || user.getRole() == Role.ADMIN);
         assigneeFilter.setItemLabelGenerator(AppUser::displayName);
         assigneeFilter.setPlaceholder("Все исполнители");
         assigneeFilter.setClearButtonVisible(true);
@@ -176,8 +178,17 @@ public class MainView extends BaseView {
         searchField.addClassName("app-search-field");
 
         HorizontalLayout toolbar = new HorizontalLayout();
-        if (!executor) {
-            toolbar.add(assigneeFilter, initiatorFilter, parentFilter);
+        if (roleFilterAllowed) {
+            managerRoleFilter.setItems("Все", "Я исполнитель", "Я инициатор");
+            managerRoleFilter.setValue("Все");
+            managerRoleFilter.setWidth("230px");
+            managerRoleFilter.setClearButtonVisible(false);
+            managerRoleFilter.addValueChangeListener(e -> {
+                if (e.isFromClient()) {
+                    refresh(currentUsers.get());
+                }
+            });
+            toolbar.add(managerRoleFilter);
         }
         toolbar.add(searchField);
         toolbar.addClassName("app-toolbar");
@@ -962,8 +973,11 @@ public class MainView extends BaseView {
         AppUser initiatorValue = initiatorFilter.getValue();
         Task parentValue = parentFilter.getValue();
 
+        String managerRole = managerRoleFilter.getValue();
         List<Task> items = visible.stream()
                 .filter(t -> matchesFilter(t, filter))
+                .filter(t -> !"Я исполнитель".equals(managerRole) || samePerson(t.getAssignee(), user))
+                .filter(t -> !"Я инициатор".equals(managerRole) || samePerson(t.getCreatedBy(), user))
                 .filter(t -> assigneeValue == null
                         || (t.getAssignee() != null && assigneeValue.getId() != null
                         && assigneeValue.getId().equals(t.getAssignee().getId())))
