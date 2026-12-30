@@ -1195,3 +1195,21 @@ vaadin-button.remove-link-btn {
   overflow-wrap: anywhere;
   line-height: 1.4;
 }
+
+/* Comments dialog: no scrollbars; long comments wrap, vertical wheel scrolling still works if needed */
+.comments-list {
+  box-sizing: border-box;
+  overflow-x: hidden !important;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.comments-list::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+.comment-item {
+  box-sizing: border-box !important;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}

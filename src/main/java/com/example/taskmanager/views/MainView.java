@@ -464,13 +464,15 @@ public class MainView extends BaseView {
         dialog.setHeaderTitle("Комментарии: " + task.getTitle());
 
         VerticalLayout list = new VerticalLayout();
+        list.addClassName("comments-list");
         list.setPadding(false);
         list.setSpacing(false);
         list.setWidthFull();
         list.getStyle()
                 .set("gap", "8px")
                 .set("max-height", "360px")
-                .set("overflow-y", "auto");
+                .set("overflow-y", "auto")
+                .set("overflow-x", "hidden");
         fillComments(list, task);
 
         TextArea input = new TextArea();
@@ -522,11 +524,15 @@ public class MainView extends BaseView {
         DateTimeFormatter fmt = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
         for (TaskComment c : comments) {
             Div item = new Div();
+            item.addClassName("comment-item");
             item.setWidthFull();
             item.getStyle()
                     .set("background", "var(--lumo-contrast-5pct)")
                     .set("border-radius", "8px")
-                    .set("padding", "8px 12px");
+                    .set("padding", "8px 12px")
+                    .set("box-sizing", "border-box")
+                    .set("max-width", "100%")
+                    .set("overflow-wrap", "anywhere");
 
             String author = c.getAuthor() == null ? "—" : c.getAuthor().displayName();
             String when = c.getCreatedAt() == null ? "" : " · " + fmt.format(c.getCreatedAt());
@@ -538,6 +544,8 @@ public class MainView extends BaseView {
             Div text = new Div(new Span(c.getText() == null ? "" : c.getText()));
             text.getStyle()
                     .set("white-space", "pre-wrap")
+                    .set("overflow-wrap", "anywhere")
+                    .set("word-break", "break-word")
                     .set("margin-top", "4px");
 
             item.add(head, text);
