@@ -1186,3 +1186,11 @@ vaadin-button.restore-btn:hover {
 vaadin-button.remove-link-btn {
   color: var(--app-danger) !important;
 }
+
+/* Notification events journal */
+.notification-message {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
