@@ -264,6 +264,8 @@ public class TaskService {
         }
         List<Task> candidates = visible.stream()
                 .filter(t -> !t.isDone() && !excluded.contains(t.getId()) && seen.add(t.getId()))
+                // A user cannot create a child task under a parent task they initiated themselves.
+                .filter(t -> task != null || !sameUser(t.getCreatedBy(), user))
                 .sorted(Comparator.comparing(Task::getTitle, String.CASE_INSENSITIVE_ORDER))
                 .collect(Collectors.toList());
         result.addAll(candidates);
@@ -484,6 +486,14 @@ public class TaskService {
         }
         if (sameUser(task.getAssignee(), creator)) {
             throw new IllegalArgumentException("Нельзя назначить задачу самому себе");
+        }
+        if (task.getParent() != null) {
+            Task parent = task.getParent().getId() == null ? task.getParent()
+                    : repository.findById(task.getParent().getId()).orElse(task.getParent());
+            if (sameUser(parent.getCreatedBy(), creator)) {
+                throw new IllegalArgumentException(
+                        "Нельзя создать дочернюю задачу от родительской задачи, инициатором которой является сам пользователь");
+            }
         }
         task.setId(null);
         task.setCreatedBy(creator);

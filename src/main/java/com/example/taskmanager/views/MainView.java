@@ -734,6 +734,9 @@ public class MainView extends BaseView {
                 problem = "Выберите исполнителя или заполните блок «Множественное назначение»";
             } else if (creating && assignee.getValue() != null && samePerson(assignee.getValue(), user)) {
                 problem = "Нельзя назначить задачу самому себе";
+            } else if (creating && parent.getValue() != null
+                    && samePerson(parent.getValue().getCreatedBy(), user)) {
+                problem = "Нельзя создать дочернюю задачу от родительской задачи, инициатором которой является сам пользователь";
             }
             if (problem == null && !creating && status != null
                     && status.getValue() == TaskStatus.DONE && !task.isDone()
