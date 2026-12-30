@@ -436,7 +436,7 @@ public class DataInitializer implements CommandLineRunner {
 
     private TeamRole ensureTeamRole(String name, String description) {
         return teamRoleRepository.findByName(name).orElseGet(() -> {
-            log.info("Справочник «Роли в команде»: добавлено '{}'", name);
+            log.info("Справочник «Роли в структуре»: добавлено '{}'", name);
             return teamRoleRepository.save(new TeamRole(name, description));
         });
     }
@@ -631,8 +631,8 @@ public class DataInitializer implements CommandLineRunner {
                 "COMMENT ON COLUMN teams.name IS 'Наименование команды'",
                 "COMMENT ON COLUMN teams.description IS 'Описание'",
                 "COMMENT ON COLUMN teams.cluster_id IS 'Кластер, к которому относится команда'",
-                "COMMENT ON TABLE team_roles IS 'Справочник «Роли в команде»'",
-                "COMMENT ON COLUMN team_roles.name IS 'Наименование роли в команде'",
+                "COMMENT ON TABLE team_roles IS 'Справочник «Роли в структуре»'",
+                "COMMENT ON COLUMN team_roles.name IS 'Наименование роли в структуре'",
                 "COMMENT ON COLUMN team_roles.description IS 'Описание'",
                 "COMMENT ON TABLE app_roles IS 'Справочник «Роли в приложении»'",
                 "COMMENT ON COLUMN app_roles.code IS 'Код роли (ADMIN, MANAGER, EXECUTOR)'",
@@ -1028,7 +1028,7 @@ public class DataInitializer implements CommandLineRunner {
             }
         }
         teamRoleRepository.deleteAll(retired);
-        log.info("Устаревшие роли в команде удалены, пользователи переведены на «Лидер команды»");
+        log.info("Устаревшие роли в структуре удалены, пользователи переведены на «Лидер команды»");
     }
 
     private static class OrgValues {

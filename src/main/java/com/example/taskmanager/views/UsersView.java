@@ -379,7 +379,7 @@ public class UsersView extends BaseView {
             } else if (!editingSelf && appRole.getValue() == null) {
                 problem = "Выберите роль в приложении";
             } else if (links.isEmpty() && preservedExistingLinks == 0) {
-                problem = "Добавьте хотя бы одну связку оргструктуры (Управление, Стрим, Кластер, Команда, Роль в команде)";
+                problem = "Добавьте хотя бы одну связку оргструктуры (Управление, Стрим, Кластер, Команда, Роль в структуре)";
             }
 
             if (problem != null) {

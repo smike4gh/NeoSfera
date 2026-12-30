@@ -24,7 +24,7 @@ import java.util.function.Function;
 
 /**
  * Five linked dictionary selectors of one user org link:
- * Управление → Стрим → Кластер → Команда → Роль в команде.
+ * Управление → Стрим → Кластер → Команда → Роль в структуре.
  * All fields are required; selection is strictly sequential: each next field
  * becomes available only after the previous one is selected.
  */
@@ -80,7 +80,7 @@ public class OrgFields {
         stream.getElement().setAttribute("aria-label", "Стрим");
         cluster.getElement().setAttribute("aria-label", "Кластер");
         team.getElement().setAttribute("aria-label", "Команда");
-        teamRole.getElement().setAttribute("aria-label", "Роль в команде");
+        teamRole.getElement().setAttribute("aria-label", "Роль в структуре");
 
         division.addValueChangeListener(e -> {
             if (!loading && e.isFromClient()) {
@@ -114,7 +114,7 @@ public class OrgFields {
 
     /**
      * Returns the selectors arranged as a photo-style card, one field per line:
-     * Управление → Стрим → Кластер → Команда → Роль в команде.
+     * Управление → Стрим → Кластер → Команда → Роль в структуре.
      */
     public Div getTreeComponent() {
         Div card = new Div();
@@ -124,7 +124,7 @@ public class OrgFields {
         card.add(row("Стрим", stream, true));
         card.add(row("Кластер", cluster, true));
         card.add(row("Команда", team, true));
-        card.add(row("Роль в команде", teamRole, true));
+        card.add(row("Роль в структуре", teamRole, true));
         return card;
     }
 
@@ -199,7 +199,7 @@ public class OrgFields {
             return "Выберите команду";
         }
         if (teamRole.getValue() == null) {
-            return "Выберите роль в команде";
+            return "Выберите роль в структуре";
         }
         return null;
     }

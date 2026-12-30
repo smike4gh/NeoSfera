@@ -57,7 +57,7 @@ public class AppUser {
     @Column(name = "password_changed_at")
     private LocalDateTime passwordChangedAt;
 
-    /** Связки с оргструктурой: Управление, Стрим, Кластер, Команда, Роль в команде. */
+    /** Связки с оргструктурой: Управление, Стрим, Кластер, Команда, Роль в структуре. */
     @OneToMany(mappedBy = "user", fetch = FetchType.EAGER)
     @OrderBy("id")
     private List<UserOrgLink> orgLinks = new ArrayList<>();

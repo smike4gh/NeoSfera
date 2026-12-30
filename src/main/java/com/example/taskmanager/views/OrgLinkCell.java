@@ -42,7 +42,7 @@ public final class OrgLinkCell {
                 row("Стрим", nameOf(link.getStream())),
                 row("Кластер", nameOf(link.getCluster())),
                 row("Команда", nameOf(link.getTeam())),
-                row("Роль в команде", nameOf(link.getTeamRole())));
+                row("Роль в структуре", nameOf(link.getTeamRole())));
         return card;
     }
 

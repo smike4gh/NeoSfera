@@ -7,7 +7,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
-/** Справочник «Роли в команде». */
+/** Справочник «Роли в структуре». */
 @Entity
 @Table(name = "team_roles")
 public class TeamRole {

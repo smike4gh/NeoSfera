@@ -31,7 +31,7 @@ import java.util.function.Function;
 /**
  * Filter fields for multiple task assignment:
  * Управление is always fixed from the current user's profile;
- * Стрим / Кластер / Команда / Роль в команде support multiple selection.
+ * Стрим / Кластер / Команда / Роль в структуре support multiple selection.
  * An empty multi-select means "all values of the dictionary" within the selected parent scope.
  * Depending on the user's team role, stream / cluster / team can be prefilled and locked.
  */
@@ -152,7 +152,7 @@ public class OrgFilterFields {
         stream.getElement().setAttribute("aria-label", "Стрим");
         cluster.getElement().setAttribute("aria-label", "Кластер");
         team.getElement().setAttribute("aria-label", "Команда");
-        teamRole.getElement().setAttribute("aria-label", "Роль в команде");
+        teamRole.getElement().setAttribute("aria-label", "Роль в структуре");
 
         stream.addValueChangeListener(e -> {
             if (!loading && e.isFromClient()) {
@@ -180,7 +180,7 @@ public class OrgFilterFields {
         card.add(row("Стрим", stream));
         card.add(row("Кластер", cluster));
         card.add(row("Команда", team));
-        card.add(row("Роль в команде", teamRole));
+        card.add(row("Роль в структуре", teamRole));
         return card;
     }
 
