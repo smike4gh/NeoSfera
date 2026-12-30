@@ -70,6 +70,11 @@ public class TaskService {
         return visibleFor(user, false);
     }
 
+    /** All tasks (including archived) for aggregate reports available to ADMIN/MANAGER. */
+    public List<Task> allTasksForReports() {
+        return repository.findAll();
+    }
+
     /** Archived tasks visible to the user, with the same role-based scope as {@link #visibleFor(AppUser)}. */
     public List<Task> visibleForArchived(AppUser user) {
         return visibleFor(user, true);

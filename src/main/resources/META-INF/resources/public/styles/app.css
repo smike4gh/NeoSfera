@@ -1269,3 +1269,116 @@ vaadin-combo-box.field-status-done::part(label),
 vaadin-text-field.field-status-done::part(label) {
   color: light-dark(#15803d, #4ade80);
 }
+
+/* ---------- Reports tab ---------- */
+.reports-content {
+  gap: 18px !important;
+}
+.report-kpis {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+  width: 100%;
+}
+.report-kpi {
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  border-left: 4px solid var(--app-accent);
+  border-radius: var(--app-radius-md);
+  padding: 14px 16px;
+  box-shadow: var(--app-shadow-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.report-kpi-value {
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--app-text);
+}
+.report-kpi-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--app-muted);
+  white-space: normal;
+}
+.report-kpi-total { border-left-color: var(--app-accent-strong); }
+.report-kpi-assigned { border-left-color: var(--app-accent); }
+.report-kpi-assigned .report-kpi-value { color: var(--app-accent); }
+.report-kpi-progress { border-left-color: var(--app-warning); }
+.report-kpi-progress .report-kpi-value { color: var(--app-warning); }
+.report-kpi-done { border-left-color: var(--app-success); }
+.report-kpi-done .report-kpi-value { color: var(--app-success); }
+.report-kpi-overdue { border-left-color: var(--app-danger); }
+.report-kpi-overdue .report-kpi-value { color: var(--app-danger); }
+.report-kpi-nodue { border-left-color: var(--app-muted); }
+.report-kpi-nodue .report-kpi-value { color: var(--app-muted); }
+.report-two-col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  width: 100%;
+}
+.report-section,
+.report-dist-card {
+  padding: 16px 18px !important;
+  gap: 10px !important;
+}
+.report-section .app-table-card {
+  margin-top: 4px;
+}
+.report-bar-row {
+  display: grid;
+  grid-template-columns: 110px minmax(60px, 1fr) 90px;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0;
+}
+.report-bar-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+.report-bar-track {
+  height: 10px;
+  border-radius: 999px;
+  background: var(--app-surface-3);
+  overflow: hidden;
+}
+.report-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--app-accent);
+}
+.report-fill-assigned { background: var(--app-accent); }
+.report-fill-progress { background: var(--app-warning); }
+.report-fill-done { background: var(--app-success); }
+.report-fill-high { background: var(--app-danger); }
+.report-fill-medium { background: #eab308; }
+.report-fill-low { background: var(--app-success); }
+.report-bar-count {
+  font-size: 12px;
+  color: var(--app-muted);
+  text-align: right;
+  white-space: nowrap;
+}
+.report-colored { font-weight: 600; }
+.report-priority-high { color: light-dark(#b91c1c, #f87171); }
+.report-priority-medium { color: light-dark(#a16207, #facc15); }
+.report-priority-low { color: light-dark(#15803d, #4ade80); }
+.report-status-assigned { color: light-dark(#2563eb, #7aa7ff); }
+.report-status-progress { color: light-dark(#b45309, #fbbf24); }
+.report-status-done { color: light-dark(#15803d, #4ade80); }
+.report-overdue-days { color: var(--app-danger); font-weight: 700; }
+.report-soon-urgent { color: var(--app-danger); font-weight: 700; }
+.report-soon-normal { color: var(--app-warning); font-weight: 600; }
+@media (max-width: 1100px) {
+  .report-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 700px) {
+  .report-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .report-two-col { grid-template-columns: 1fr; }
+  .report-bar-row { grid-template-columns: 90px minmax(50px, 1fr) 75px; }
+}
