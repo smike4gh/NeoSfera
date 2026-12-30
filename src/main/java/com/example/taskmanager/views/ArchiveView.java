@@ -40,7 +40,7 @@ import java.util.stream.Collectors;
 
 @Route("archive")
 @PageTitle("Архив — Менеджер задач NeoSfera")
-@RolesAllowed({"ADMIN", "MANAGER", "EXECUTOR"})
+@RolesAllowed({"ADMIN", "MANAGER"})
 public class ArchiveView extends BaseView {
 
     private static final DateTimeFormatter DATE_FMT =

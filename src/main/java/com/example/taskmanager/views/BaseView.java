@@ -127,15 +127,15 @@ public abstract class BaseView extends VerticalLayout {
         Tabs tabs = new Tabs();
         tabs.addClassName("app-tabs");
         tabs.add(tasksTab);
-        tabs.add(archiveTab);
         if (isAdmin() || isManager()) {
+            tabs.add(archiveTab);
             tabs.add(usersTab);
         }
         if (isAdmin()) {
             tabs.add(notificationsTab);
         }
         tabs.add(profileTab);
-        if (activeView == ArchiveView.class) {
+        if ((isAdmin() || isManager()) && activeView == ArchiveView.class) {
             tabs.setSelectedTab(archiveTab);
         } else if ((isAdmin() || isManager()) && activeView == UsersView.class) {
             tabs.setSelectedTab(usersTab);

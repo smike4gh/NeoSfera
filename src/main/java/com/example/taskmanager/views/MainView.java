@@ -3,6 +3,7 @@ package com.example.taskmanager.views;
 import com.example.taskmanager.config.BuildInfo;
 import com.example.taskmanager.model.AppUser;
 import com.example.taskmanager.model.Priority;
+import com.example.taskmanager.model.Role;
 import com.example.taskmanager.model.Task;
 import com.example.taskmanager.model.TaskComment;
 import com.example.taskmanager.model.TaskStatus;
@@ -110,7 +111,7 @@ public class MainView extends BaseView {
         }
         statsRow.addClassName("app-stats");
         add(statsRow);
-        add(buildToolbar(), buildTableCard(user));
+        add(buildToolbar(user), buildTableCard(user));
         refresh(user);
     }
 
@@ -135,7 +136,8 @@ public class MainView extends BaseView {
         return card;
     }
 
-    private HorizontalLayout buildToolbar() {
+    private HorizontalLayout buildToolbar(AppUser user) {
+        boolean executor = user != null && user.getRole() == Role.EXECUTOR;
         assigneeFilter.setItemLabelGenerator(AppUser::displayName);
         assigneeFilter.setPlaceholder("Все исполнители");
         assigneeFilter.setClearButtonVisible(true);
@@ -173,13 +175,18 @@ public class MainView extends BaseView {
         searchField.addValueChangeListener(e -> refresh(currentUsers.get()));
         searchField.addClassName("app-search-field");
 
-        HorizontalLayout toolbar = new HorizontalLayout(assigneeFilter, initiatorFilter, parentFilter, searchField);
+        HorizontalLayout toolbar = new HorizontalLayout();
+        if (!executor) {
+            toolbar.add(assigneeFilter, initiatorFilter, parentFilter);
+        }
+        toolbar.add(searchField);
         toolbar.addClassName("app-toolbar");
         toolbar.setAlignItems(FlexComponent.Alignment.END);
         return toolbar;
     }
 
     private Grid<Task> buildGrid(AppUser user) {
+        boolean executor = user != null && user.getRole() == Role.EXECUTOR;
         grid.addClassName("tasks-grid");
         grid.setWidthFull();
         grid.setHeight("auto");
@@ -278,25 +285,27 @@ public class MainView extends BaseView {
             return box;
         }).setHeader("Задача").setSortable(true).setComparator(Task::getTitle).setFlexGrow(3);
 
-        grid.addComponentColumn(task -> {
-            int[] st = childStats.get(task.getId());
-            if (st == null || st[0] == 0) {
-                return new Span("");
-            }
-            ProgressBar bar = new ProgressBar();
-            bar.setValue((double) st[1] / st[0]);
-            bar.setMinWidth("40px");
-            bar.getStyle().set("margin", "0");
-            Span text = new Span(st[1] + "/" + st[0]);
-            text.getStyle()
-                    .set("font-size", "var(--lumo-font-size-xs)")
-                    .set("color", "var(--lumo-secondary-text-color)");
-            HorizontalLayout progress = new HorizontalLayout(bar, text);
-            progress.setAlignItems(FlexComponent.Alignment.CENTER);
-            progress.setSpacing(false);
-            progress.getStyle().set("gap", "6px");
-            return progress;
-        }).setHeader("Прогресс").setWidth("104px").setFlexGrow(0);
+        if (!executor) {
+            grid.addComponentColumn(task -> {
+                int[] st = childStats.get(task.getId());
+                if (st == null || st[0] == 0) {
+                    return new Span("");
+                }
+                ProgressBar bar = new ProgressBar();
+                bar.setValue((double) st[1] / st[0]);
+                bar.setMinWidth("40px");
+                bar.getStyle().set("margin", "0");
+                Span text = new Span(st[1] + "/" + st[0]);
+                text.getStyle()
+                        .set("font-size", "var(--lumo-font-size-xs)")
+                        .set("color", "var(--lumo-secondary-text-color)");
+                HorizontalLayout progress = new HorizontalLayout(bar, text);
+                progress.setAlignItems(FlexComponent.Alignment.CENTER);
+                progress.setSpacing(false);
+                progress.getStyle().set("gap", "6px");
+                return progress;
+            }).setHeader("Прогресс").setWidth("104px").setFlexGrow(0);
+        }
 
         grid.addComponentColumn(task -> {
             Priority priority = task.getPriority() == null ? Priority.MEDIUM : task.getPriority();
@@ -337,24 +346,26 @@ public class MainView extends BaseView {
                         ? LocalDate.MAX : t.getCompletedAt().toLocalDate())
                 .setWidth("134px").setFlexGrow(0);
 
-        grid.addComponentColumn(task -> {
-            AppUser assignee = task.getAssignee();
-            if (assignee == null) {
-                return new Span("—");
-            }
-            Div box = new Div();
-            box.addClassName("assignee-cell");
-            Span name = new Span(assignee.displayName());
-            name.addClassName("assignee-name");
-            name.getElement().setAttribute("title", assignee.displayName());
-            Span teamRole = new Span(assigneeTeamRoles(assignee));
-            teamRole.addClassName("assignee-role");
-            teamRole.getElement().setAttribute("title", teamRole.getText());
-            box.add(name, teamRole);
-            return box;
-        }).setHeader("Исполнитель").setSortable(true)
-                .setComparator(t -> t.getAssignee() == null ? "" : t.getAssignee().displayName())
-                .setWidth("185px").setFlexGrow(0);
+        if (!executor) {
+            grid.addComponentColumn(task -> {
+                AppUser assignee = task.getAssignee();
+                if (assignee == null) {
+                    return new Span("—");
+                }
+                Div box = new Div();
+                box.addClassName("assignee-cell");
+                Span name = new Span(assignee.displayName());
+                name.addClassName("assignee-name");
+                name.getElement().setAttribute("title", assignee.displayName());
+                Span teamRole = new Span(assigneeTeamRoles(assignee));
+                teamRole.addClassName("assignee-role");
+                teamRole.getElement().setAttribute("title", teamRole.getText());
+                box.add(name, teamRole);
+                return box;
+            }).setHeader("Исполнитель").setSortable(true)
+                    .setComparator(t -> t.getAssignee() == null ? "" : t.getAssignee().displayName())
+                    .setWidth("185px").setFlexGrow(0);
+        }
 
         grid.addComponentColumn(task -> {
             AppUser creator = task.getCreatedBy();
