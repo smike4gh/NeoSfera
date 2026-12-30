@@ -558,6 +558,7 @@ public class TaskService {
                     }
                     if (wasDone && !t.isDone()) {
                         reopenParentChain(newParentId);
+                        reopenDescendants(t.getId());
                     }
                     if (oldParentId != null && !oldParentId.equals(newParentId)) {
                         completeParentChain(oldParentId);
@@ -624,6 +625,31 @@ public class TaskService {
      * When a completed task is returned to work, its completed ancestors are also
      * returned from DONE to IN_PROGRESS, walking up the tree.
      */
+    /**
+     * Returning a parent task from DONE to work reopens all its descendants too:
+     * every non-archived child / grandchild becomes IN_PROGRESS with completedAt cleared.
+     */
+    private void reopenDescendants(Long taskId) {
+        reopenDescendants(taskId, new HashSet<>());
+    }
+
+    private void reopenDescendants(Long taskId, Set<Long> visited) {
+        if (taskId == null || !visited.add(taskId)) {
+            return;
+        }
+        for (Task child : repository.findByParentId(taskId)) {
+            if (child == null || child.getId() == null || child.isArchived()) {
+                continue;
+            }
+            if (child.getStatus() != TaskStatus.IN_PROGRESS || child.getCompletedAt() != null) {
+                child.setStatus(TaskStatus.IN_PROGRESS);
+                child.setCompletedAt(null);
+                repository.save(child);
+            }
+            reopenDescendants(child.getId(), visited);
+        }
+    }
+
     private void reopenParentChain(Long parentId) {
         Long currentId = parentId;
         while (currentId != null) {
@@ -750,6 +776,7 @@ public class TaskService {
                 completeParentChain(t.getParent() == null ? null : t.getParent().getId());
             } else if (wasDone) {
                 reopenParentChain(t.getParent() == null ? null : t.getParent().getId());
+                reopenDescendants(t.getId());
             }
             return true;
         }).orElse(false);
