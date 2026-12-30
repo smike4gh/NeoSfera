@@ -1,10 +1,12 @@
 package com.example.taskmanager.views;
 
+import com.example.taskmanager.model.AppUser;
 import com.example.taskmanager.model.Cluster;
 import com.example.taskmanager.model.Division;
 import com.example.taskmanager.model.Stream;
 import com.example.taskmanager.model.Team;
 import com.example.taskmanager.model.TeamRole;
+import com.example.taskmanager.model.UserOrgLink;
 import com.example.taskmanager.repository.ClusterRepository;
 import com.example.taskmanager.repository.DivisionRepository;
 import com.example.taskmanager.repository.StreamRepository;
@@ -12,21 +14,35 @@ import com.example.taskmanager.repository.TeamRepository;
 import com.example.taskmanager.repository.TeamRoleRepository;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.combobox.ComboBox;
+import com.vaadin.flow.component.combobox.MultiSelectComboBox;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Span;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.function.Function;
 
 /**
- * Optional filter fields for multiple task assignment:
- * Управление → Стрим → Кластер → Команда (cascading) + Роль в команде.
- * All fields are optional and empty by default; a selected parent narrows child lists.
+ * Filter fields for multiple task assignment:
+ * Управление is always fixed from the current user's profile;
+ * Стрим / Кластер / Команда / Роль в команде support multiple selection.
+ * An empty multi-select means "all values of the dictionary" within the selected parent scope.
+ * Depending on the user's team role, stream / cluster / team can be prefilled and locked.
  */
 public class OrgFilterFields {
+
+    private static final Set<String> STREAM_SCOPED_ROLES = Set.of(
+            "ит-куратор стрима", "ит-лидер стрима", "лидер стрима", "куратор стрима");
+    private static final Set<String> CLUSTER_SCOPED_ROLES = Set.of(
+            "ит-лидер кластера", "лидер кластера");
+    private static final Set<String> TEAM_SCOPED_ROLES = Set.of(
+            "ит-лидер команды", "лидер команды");
 
     private final List<Division> allDivisions;
     private final List<Stream> allStreams;
@@ -35,45 +51,113 @@ public class OrgFilterFields {
     private final List<TeamRole> allTeamRoles;
 
     private final ComboBox<Division> division = new ComboBox<>();
-    private final ComboBox<Stream> stream = new ComboBox<>();
-    private final ComboBox<Cluster> cluster = new ComboBox<>();
-    private final ComboBox<Team> team = new ComboBox<>();
-    private final ComboBox<TeamRole> teamRole = new ComboBox<>();
+    private final MultiSelectComboBox<Stream> stream = new MultiSelectComboBox<>();
+    private final MultiSelectComboBox<Cluster> cluster = new MultiSelectComboBox<>();
+    private final MultiSelectComboBox<Team> team = new MultiSelectComboBox<>();
+    private final MultiSelectComboBox<TeamRole> teamRole = new MultiSelectComboBox<>();
+    private final boolean streamLocked;
+    private final boolean clusterLocked;
+    private final boolean teamLocked;
     private boolean loading;
 
     public OrgFilterFields(DivisionRepository divisions, StreamRepository streams,
                            ClusterRepository clusters, TeamRepository teams,
-                           TeamRoleRepository teamRoles) {
+                           TeamRoleRepository teamRoles, AppUser actor) {
         allDivisions = sorted(divisions.findAll(), Division::getId);
         allStreams = sorted(streams.findAll(), Stream::getId);
         allClusters = sorted(clusters.findAll(), Cluster::getId);
         allTeams = sorted(teams.findAll(), Team::getId);
         allTeamRoles = sorted(teamRoles.findAll(), TeamRole::getId);
 
-        division.setItems(allDivisions);
-        stream.setItems(allStreams);
-        cluster.setItems(allClusters);
-        team.setItems(allTeams);
-        teamRole.setItems(allTeamRoles);
-        for (ComboBox<?> box : getCombos()) {
+        List<UserOrgLink> links = actor == null || actor.getOrgLinks() == null
+                ? List.of() : actor.getOrgLinks();
+        boolean teamScope = hasRoleIn(links, TEAM_SCOPED_ROLES);
+        boolean clusterScope = !teamScope && hasRoleIn(links, CLUSTER_SCOPED_ROLES);
+        boolean streamScope = !teamScope && !clusterScope && hasRoleIn(links, STREAM_SCOPED_ROLES);
+        Set<String> scopeRoles = teamScope ? TEAM_SCOPED_ROLES
+                : clusterScope ? CLUSTER_SCOPED_ROLES
+                : streamScope ? STREAM_SCOPED_ROLES : Set.of();
+        List<UserOrgLink> scopeLinks = teamScope || clusterScope || streamScope
+                ? links.stream().filter(l -> roleIn(l, scopeRoles)).toList()
+                : links;
+
+        Division profileDivision = firstDivision(scopeLinks);
+        if (profileDivision == null) {
+            profileDivision = firstDivision(links);
+        }
+
+        Set<Stream> lockedStreams = new LinkedHashSet<>();
+        Set<Cluster> lockedClusters = new LinkedHashSet<>();
+        Set<Team> lockedTeams = new LinkedHashSet<>();
+        if (streamScope || clusterScope || teamScope) {
+            for (UserOrgLink link : scopeLinks) {
+                if (link.getStream() != null) {
+                    lockedStreams.add(link.getStream());
+                }
+            }
+        }
+        if (clusterScope || teamScope) {
+            for (UserOrgLink link : scopeLinks) {
+                if (link.getCluster() != null) {
+                    lockedClusters.add(link.getCluster());
+                }
+            }
+        }
+        if (teamScope) {
+            for (UserOrgLink link : scopeLinks) {
+                if (link.getTeam() != null) {
+                    lockedTeams.add(link.getTeam());
+                }
+            }
+        }
+        streamLocked = (streamScope || clusterScope || teamScope) && !lockedStreams.isEmpty();
+        clusterLocked = (clusterScope || teamScope) && !lockedClusters.isEmpty();
+        teamLocked = teamScope && !lockedTeams.isEmpty();
+
+        division.setItems(profileDivision == null ? allDivisions : List.of(profileDivision));
+        division.setValue(profileDivision);
+        division.setItemLabelGenerator(OrgFilterFields::nameOf);
+        division.setWidthFull();
+        division.setPlaceholder("не указано в профиле");
+        division.setEnabled(false);
+
+        for (MultiSelectComboBox<?> box : getMultiBoxes()) {
             box.setWidthFull();
             box.setClearButtonVisible(true);
-            box.setPlaceholder("не выбран");
+            box.setPlaceholder("все значения");
         }
+        stream.setItemLabelGenerator(OrgFilterFields::nameOf);
+        cluster.setItemLabelGenerator(OrgFilterFields::nameOf);
+        team.setItemLabelGenerator(OrgFilterFields::nameOf);
+        teamRole.setItemLabelGenerator(OrgFilterFields::nameOf);
+
+        stream.setItems(filteredStreams());
+        if (streamLocked) {
+            stream.setValue(lockedStreams);
+            stream.setEnabled(false);
+        }
+        cluster.setItems(filteredClusters());
+        if (clusterLocked) {
+            cluster.setValue(lockedClusters);
+            cluster.setEnabled(false);
+        }
+        team.setItems(filteredTeams());
+        if (teamLocked) {
+            team.setValue(lockedTeams);
+            team.setEnabled(false);
+        }
+        teamRole.setItems(allTeamRoles);
+
         division.getElement().setAttribute("aria-label", "Управление");
         stream.getElement().setAttribute("aria-label", "Стрим");
         cluster.getElement().setAttribute("aria-label", "Кластер");
         team.getElement().setAttribute("aria-label", "Команда");
         teamRole.getElement().setAttribute("aria-label", "Роль в команде");
 
-        division.addValueChangeListener(e -> {
-            if (!loading && e.isFromClient()) {
-                refreshStreams();
-            }
-        });
         stream.addValueChangeListener(e -> {
             if (!loading && e.isFromClient()) {
                 refreshClusters();
+                refreshTeams();
             }
         });
         cluster.addValueChangeListener(e -> {
@@ -116,69 +200,63 @@ public class OrgFilterFields {
         return division.getValue();
     }
 
-    public Stream getStream() {
-        return stream.getValue();
+    public Set<Stream> getStreams() {
+        Set<Stream> value = stream.getValue();
+        return value == null ? new LinkedHashSet<>() : new LinkedHashSet<>(value);
     }
 
-    public Cluster getCluster() {
-        return cluster.getValue();
+    public Set<Cluster> getClusters() {
+        Set<Cluster> value = cluster.getValue();
+        return value == null ? new LinkedHashSet<>() : new LinkedHashSet<>(value);
     }
 
-    public Team getTeam() {
-        return team.getValue();
+    public Set<Team> getTeams() {
+        Set<Team> value = team.getValue();
+        return value == null ? new LinkedHashSet<>() : new LinkedHashSet<>(value);
     }
 
-    public TeamRole getTeamRole() {
-        return teamRole.getValue();
+    public Set<TeamRole> getTeamRoles() {
+        Set<TeamRole> value = teamRole.getValue();
+        return value == null ? new LinkedHashSet<>() : new LinkedHashSet<>(value);
     }
 
-    /** Enables/disables all five filter fields (e.g. when an assignee is selected). */
+    /** Enables/disables editable filter fields; locked profile fields always stay disabled. */
     public void setEnabled(boolean enabled) {
-        for (ComboBox<?> box : getCombos()) {
-            box.setEnabled(enabled);
-        }
+        division.setEnabled(false);
+        stream.setEnabled(enabled && !streamLocked);
+        cluster.setEnabled(enabled && !clusterLocked);
+        team.setEnabled(enabled && !teamLocked);
+        teamRole.setEnabled(enabled);
     }
 
-    /** True when none of the filter fields is selected. */
+    /** True when none of the editable multi-select filters is selected (empty = all values). */
     public boolean isEmpty() {
-        return division.getValue() == null && stream.getValue() == null
-                && cluster.getValue() == null && team.getValue() == null
-                && teamRole.getValue() == null;
+        return getStreams().isEmpty() && getClusters().isEmpty()
+                && getTeams().isEmpty() && getTeamRoles().isEmpty();
     }
 
-    // ---- hierarchical cascading ----
-
-    private void refreshStreams() {
-        List<Stream> items = filteredStreams(division.getValue());
-        loading = true;
-        Stream prev = stream.getValue();
-        stream.setItems(items);
-        stream.setValue(match(items, prev, Stream::getId));
-        loading = false;
-        refreshClusters();
-    }
+    // ---- cascading / multi-selection ----
 
     private void refreshClusters() {
-        List<Cluster> items = filteredClusters(division.getValue(), stream.getValue());
         loading = true;
-        Cluster prev = cluster.getValue();
-        Cluster matched = match(items, prev, Cluster::getId);
+        List<Cluster> items = filteredClusters();
+        Set<Cluster> valid = retainValid(cluster.getValue(), items, Cluster::getId);
         cluster.setItems(items);
-        cluster.setValue(matched);
+        cluster.setValue(valid);
         loading = false;
-        refreshTeams();
     }
 
     private void refreshTeams() {
-        List<Team> items = filteredTeams(division.getValue(), stream.getValue(), cluster.getValue());
         loading = true;
-        Team prev = team.getValue();
+        List<Team> items = filteredTeams();
+        Set<Team> valid = retainValid(team.getValue(), items, Team::getId);
         team.setItems(items);
-        team.setValue(match(items, prev, Team::getId));
+        team.setValue(valid);
         loading = false;
     }
 
-    private List<Stream> filteredStreams(Division d) {
+    private List<Stream> filteredStreams() {
+        Division d = division.getValue();
         if (d == null || d.getId() == null) {
             return new ArrayList<>(allStreams);
         }
@@ -191,19 +269,29 @@ public class OrgFilterFields {
         return result;
     }
 
-    private List<Cluster> filteredClusters(Division d, Stream s) {
-        List<Cluster> result = new ArrayList<>();
-        if (s != null && s.getId() != null) {
+    private List<Cluster> filteredClusters() {
+        Set<Stream> selectedStreams = stream.getValue();
+        if (selectedStreams != null && !selectedStreams.isEmpty()) {
+            Set<Long> streamIds = new HashSet<>();
+            for (Stream s : selectedStreams) {
+                if (s != null && s.getId() != null) {
+                    streamIds.add(s.getId());
+                }
+            }
+            List<Cluster> result = new ArrayList<>();
             for (Cluster c : allClusters) {
-                if (c.getStream() != null && s.getId().equals(c.getStream().getId())) {
+                if (c.getStream() != null && c.getStream().getId() != null
+                        && streamIds.contains(c.getStream().getId())) {
                     result.add(c);
                 }
             }
             return result;
         }
+        Division d = division.getValue();
         if (d == null || d.getId() == null) {
             return new ArrayList<>(allClusters);
         }
+        List<Cluster> result = new ArrayList<>();
         for (Cluster c : allClusters) {
             if (c.getStream() != null && c.getStream().getDivision() != null
                     && d.getId().equals(c.getStream().getDivision().getId())) {
@@ -213,35 +301,54 @@ public class OrgFilterFields {
         return result;
     }
 
-    private List<Team> filteredTeams(Division d, Stream s, Cluster c) {
+    private List<Team> filteredTeams() {
+        Set<Cluster> selectedClusters = cluster.getValue();
+        if (selectedClusters != null && !selectedClusters.isEmpty()) {
+            Set<Long> clusterIds = new HashSet<>();
+            for (Cluster c : selectedClusters) {
+                if (c != null && c.getId() != null) {
+                    clusterIds.add(c.getId());
+                }
+            }
+            List<Team> result = new ArrayList<>();
+            for (Team t : allTeams) {
+                if (t.getCluster() != null && t.getCluster().getId() != null
+                        && clusterIds.contains(t.getCluster().getId())) {
+                    result.add(t);
+                }
+            }
+            return result;
+        }
+        Set<Stream> selectedStreams = stream.getValue();
+        if (selectedStreams != null && !selectedStreams.isEmpty()) {
+            Set<Long> streamIds = new HashSet<>();
+            for (Stream s : selectedStreams) {
+                if (s != null && s.getId() != null) {
+                    streamIds.add(s.getId());
+                }
+            }
+            List<Team> result = new ArrayList<>();
+            for (Team t : allTeams) {
+                Long streamId = teamStreamId(t);
+                if (streamId != null && streamIds.contains(streamId)) {
+                    result.add(t);
+                }
+            }
+            return result;
+        }
+        Division d = division.getValue();
+        if (d == null || d.getId() == null) {
+            return new ArrayList<>(allTeams);
+        }
         List<Team> result = new ArrayList<>();
-        if (c != null && c.getId() != null) {
-            for (Team t : allTeams) {
-                if (t.getCluster() != null && c.getId().equals(t.getCluster().getId())) {
-                    result.add(t);
-                }
+        for (Team t : allTeams) {
+            Stream ts = teamStream(t);
+            if (ts != null && ts.getDivision() != null
+                    && d.getId().equals(ts.getDivision().getId())) {
+                result.add(t);
             }
-            return result;
         }
-        if (s != null && s.getId() != null) {
-            for (Team t : allTeams) {
-                if (teamStreamId(t) != null && s.getId().equals(teamStreamId(t))) {
-                    result.add(t);
-                }
-            }
-            return result;
-        }
-        if (d != null && d.getId() != null) {
-            for (Team t : allTeams) {
-                Stream ts = teamStream(t);
-                if (ts != null && ts.getDivision() != null
-                        && d.getId().equals(ts.getDivision().getId())) {
-                    result.add(t);
-                }
-            }
-            return result;
-        }
-        return new ArrayList<>(allTeams);
+        return result;
     }
 
     private static Stream teamStream(Team t) {
@@ -253,26 +360,78 @@ public class OrgFilterFields {
         return s == null ? null : s.getId();
     }
 
-    private List<ComboBox<?>> getCombos() {
-        return Arrays.asList(division, stream, cluster, team, teamRole);
+    private List<MultiSelectComboBox<?>> getMultiBoxes() {
+        return Arrays.asList(stream, cluster, team, teamRole);
+    }
+
+    private static <T> Set<T> retainValid(Set<T> selected, List<T> items, Function<T, Long> idFn) {
+        LinkedHashSet<T> result = new LinkedHashSet<>();
+        if (selected == null || selected.isEmpty()) {
+            return result;
+        }
+        Set<Long> ids = new HashSet<>();
+        for (T item : selected) {
+            if (item != null && idFn.apply(item) != null) {
+                ids.add(idFn.apply(item));
+            }
+        }
+        for (T item : items) {
+            if (item != null && idFn.apply(item) != null && ids.contains(idFn.apply(item))) {
+                result.add(item);
+            }
+        }
+        return result;
+    }
+
+    private static boolean hasRoleIn(List<UserOrgLink> links, Set<String> names) {
+        for (UserOrgLink link : links) {
+            if (roleIn(link, names)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean roleIn(UserOrgLink link, Set<String> names) {
+        if (link == null || link.getTeamRole() == null || link.getTeamRole().getName() == null) {
+            return false;
+        }
+        String role = link.getTeamRole().getName().trim().toLowerCase(Locale.ROOT)
+                .replaceAll("\\s+", " ");
+        return names.contains(role);
+    }
+
+    private static Division firstDivision(List<UserOrgLink> links) {
+        for (UserOrgLink link : links) {
+            if (link != null && link.getDivision() != null) {
+                return link.getDivision();
+            }
+        }
+        return null;
+    }
+
+    private static String nameOf(Object entity) {
+        if (entity instanceof Division d) {
+            return d.getName() == null ? "" : d.getName();
+        }
+        if (entity instanceof Stream s) {
+            return s.getName() == null ? "" : s.getName();
+        }
+        if (entity instanceof Cluster c) {
+            return c.getName() == null ? "" : c.getName();
+        }
+        if (entity instanceof Team t) {
+            return t.getName() == null ? "" : t.getName();
+        }
+        if (entity instanceof TeamRole r) {
+            return r.getName() == null ? "" : r.getName();
+        }
+        return entity == null ? "" : entity.toString();
     }
 
     private static <T> List<T> sorted(List<T> items, Function<T, Long> idFn) {
         List<T> copy = new ArrayList<>(items);
         copy.sort(Comparator.comparing(idFn, Comparator.nullsLast(Comparator.naturalOrder())));
         return copy;
-    }
-
-    private static <T> T match(List<T> items, T target, Function<T, Long> idFn) {
-        if (target == null || idFn.apply(target) == null) {
-            return null;
-        }
-        Long targetId = idFn.apply(target);
-        for (T item : items) {
-            if (targetId.equals(idFn.apply(item))) {
-                return item;
-            }
-        }
-        return null;
     }
 }

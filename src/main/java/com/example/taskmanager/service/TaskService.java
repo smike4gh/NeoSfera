@@ -102,8 +102,31 @@ public class TaskService {
         return result;
     }
 
+    /**
+     * Only users with a leadership team role in their org profile may create tasks.
+     * Participants and other team roles cannot create tasks.
+     */
+    private static final Set<String> TASK_CREATOR_TEAM_ROLES = Set.of(
+            "ит-куратор стрима", "ит-лидер стрима", "лидер стрима", "куратор стрима",
+            "ит-лидер кластера", "лидер кластера",
+            "ит-лидер команды", "лидер команды");
+
     public boolean canCreate(AppUser user) {
-        return user != null && (user.getRole() == Role.ADMIN || user.getRole() == Role.MANAGER);
+        if (user == null) {
+            return false;
+        }
+        if (user.getOrgLinks() != null) {
+            for (UserOrgLink link : user.getOrgLinks()) {
+                if (link != null && link.getTeamRole() != null && link.getTeamRole().getName() != null) {
+                    String role = link.getTeamRole().getName().trim().toLowerCase(java.util.Locale.ROOT)
+                            .replaceAll("\\s+", " ");
+                    if (TASK_CREATOR_TEAM_ROLES.contains(role)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     /** Status may be changed by an administrator, the assignee or the task's creator. */
@@ -265,13 +288,16 @@ public class TaskService {
      * One of the user's org links must satisfy every non-null criterion;
      * null criteria are ignored. Each user appears once.
      */
-    public List<AppUser> usersMatchingOrgFilter(Division division, Stream stream, Cluster cluster,
-                                                Team team, TeamRole teamRole) {
+    public List<AppUser> usersMatchingOrgFilter(Division division,
+                                                java.util.Collection<Stream> streams,
+                                                java.util.Collection<Cluster> clusters,
+                                                java.util.Collection<Team> teams,
+                                                java.util.Collection<TeamRole> teamRoles) {
         Long divisionId = division == null ? null : division.getId();
-        Long streamId = stream == null ? null : stream.getId();
-        Long clusterId = cluster == null ? null : cluster.getId();
-        Long teamId = team == null ? null : team.getId();
-        Long teamRoleId = teamRole == null ? null : teamRole.getId();
+        Set<Long> streamIds = idSet(streams, Stream::getId);
+        Set<Long> clusterIds = idSet(clusters, Cluster::getId);
+        Set<Long> teamIds = idSet(teams, Team::getId);
+        Set<Long> teamRoleIds = idSet(teamRoles, TeamRole::getId);
         List<AppUser> result = new ArrayList<>();
         for (AppUser u : users.findAll()) {
             boolean matched = false;
@@ -280,20 +306,20 @@ public class TaskService {
                         || !divisionId.equals(link.getDivision().getId()))) {
                     continue;
                 }
-                if (streamId != null && (link.getStream() == null
-                        || !streamId.equals(link.getStream().getId()))) {
+                if (!streamIds.isEmpty() && (link.getStream() == null
+                        || !streamIds.contains(link.getStream().getId()))) {
                     continue;
                 }
-                if (clusterId != null && (link.getCluster() == null
-                        || !clusterId.equals(link.getCluster().getId()))) {
+                if (!clusterIds.isEmpty() && (link.getCluster() == null
+                        || !clusterIds.contains(link.getCluster().getId()))) {
                     continue;
                 }
-                if (teamId != null && (link.getTeam() == null
-                        || !teamId.equals(link.getTeam().getId()))) {
+                if (!teamIds.isEmpty() && (link.getTeam() == null
+                        || !teamIds.contains(link.getTeam().getId()))) {
                     continue;
                 }
-                if (teamRoleId != null && (link.getTeamRole() == null
-                        || !teamRoleId.equals(link.getTeamRole().getId()))) {
+                if (!teamRoleIds.isEmpty() && (link.getTeamRole() == null
+                        || !teamRoleIds.contains(link.getTeamRole().getId()))) {
                     continue;
                 }
                 matched = true;
@@ -305,6 +331,19 @@ public class TaskService {
         }
         result.sort(Comparator.comparing(AppUser::displayName, String.CASE_INSENSITIVE_ORDER));
         return result;
+    }
+
+    private static <T> Set<Long> idSet(java.util.Collection<T> items,
+                                       java.util.function.Function<T, Long> idFn) {
+        Set<Long> ids = new HashSet<>();
+        if (items != null) {
+            for (T item : items) {
+                if (item != null && idFn.apply(item) != null) {
+                    ids.add(idFn.apply(item));
+                }
+            }
+        }
+        return ids;
     }
 
     /** Users this user may assign tasks to. */

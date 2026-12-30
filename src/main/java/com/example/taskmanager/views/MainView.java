@@ -612,7 +612,7 @@ public class MainView extends BaseView {
         }
 
         final OrgFilterFields multi = creating
-                ? new OrgFilterFields(divisionRepo, streamRepo, clusterRepo, teamRepo, teamRoleRepo)
+                ? new OrgFilterFields(divisionRepo, streamRepo, clusterRepo, teamRepo, teamRoleRepo, user)
                 : null;
         if (creating && multi != null) {
             multi.setEnabled(assignee.getValue() == null);
@@ -635,7 +635,7 @@ public class MainView extends BaseView {
 
         save.addClickListener(e -> {
             String newTitle = title.getValue() == null ? "" : title.getValue().trim();
-            boolean hasMultiFilter = creating && multi != null && !multi.isEmpty();
+            boolean hasMultiFilter = creating && multi != null;
             String problem = null;
             if (newTitle.isEmpty()) {
                 problem = "Введите название задачи";
@@ -664,8 +664,8 @@ public class MainView extends BaseView {
                     service.add(created, user);
                 } else {
                     List<AppUser> targets = service.usersMatchingOrgFilter(
-                            multi.getDivision(), multi.getStream(), multi.getCluster(),
-                            multi.getTeam(), multi.getTeamRole());
+                            multi.getDivision(), multi.getStreams(), multi.getClusters(),
+                            multi.getTeams(), multi.getTeamRoles());
                     if (targets.isEmpty()) {
                         error.setText("По заданным условиям множественного назначения не найден ни один пользователь");
                         error.setVisible(true);
@@ -725,7 +725,9 @@ public class MainView extends BaseView {
             Span multiTitle = new Span("Множественное назначение");
             multiTitle.addClassName("section-title");
             Span multiHint = new Span("Если исполнитель не выбран, задача создастся всем пользователям, "
-                    + "подходящим под выбранные условия. Незаполненные поля игнорируются.");
+                    + "подходящим под выбранные условия. Управление заполнено из вашего профиля. "
+                    + "Остальные поля поддерживают множественный выбор; пустое поле означает все значения справочника. "
+                    + "Поля, ограниченные вашей ролью в команде, уже заполнены из профиля и недоступны для изменения.");
             multiHint.addClassName("section-hint");
             multiBox.add(multiTitle, multiHint, multi.getTreeComponent());
             multiBlock = multiBox;
