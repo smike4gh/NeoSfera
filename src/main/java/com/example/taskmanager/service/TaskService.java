@@ -176,6 +176,11 @@ public class TaskService {
         return allDescendantsDone(task);
     }
 
+    /** True when the task has at least one child/descendant that is not in status DONE. */
+    public boolean hasIncompleteSubtasks(Task task) {
+        return task != null && task.getId() != null && !allDescendantsDone(task);
+    }
+
     private boolean allDescendantsDone(Task task) {
         if (task == null || task.getId() == null) {
             return true;
@@ -497,6 +502,9 @@ public class TaskService {
                 .filter(t -> canEdit(t, user))
                 .map(t -> {
                     boolean wasDone = t.isDone();
+                    if (!wasDone && changes.getStatus() == TaskStatus.DONE && !allDescendantsDone(t)) {
+                        return false;
+                    }
                     if (wasDone && changes.getStatus() != null && changes.getStatus() != TaskStatus.DONE
                             && !canReopenCompleted(user)) {
                         return false;
@@ -708,6 +716,9 @@ public class TaskService {
         }
         return repository.findById(task.getId()).map(t -> {
             boolean wasDone = t.isDone();
+            if (!wasDone && status == TaskStatus.DONE && !allDescendantsDone(t)) {
+                return false;
+            }
             if (wasDone && status != TaskStatus.DONE && !canReopenCompleted(user)) {
                 return false;
             }

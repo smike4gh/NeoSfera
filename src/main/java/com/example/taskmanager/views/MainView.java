@@ -220,11 +220,14 @@ public class MainView extends BaseView {
             ContextMenu statusMenu = new ContextMenu(statusButton);
             statusMenu.setOpenOnClick(true);
             for (TaskStatus st : TaskStatus.values()) {
-                statusMenu.addItem(st.getLabel(), e -> {
+                var statusItem = statusMenu.addItem(st.getLabel(), e -> {
                     if (service.changeStatus(task, st, user)) {
                         refresh(currentUsers.get());
                     }
                 });
+                if (st == TaskStatus.DONE && !task.isDone() && service.hasIncompleteSubtasks(task)) {
+                    statusItem.setEnabled(false);
+                }
             }
             return statusButton;
         }).setHeader("Статус").setWidth("96px").setFlexGrow(0);
@@ -694,8 +697,13 @@ public class MainView extends BaseView {
             save.addClickListener(e -> {
                 TaskStatus newStatus = status.getValue();
                 if (newStatus != null && newStatus != task.getStatus()) {
+                    if (newStatus == TaskStatus.DONE && service.hasIncompleteSubtasks(task)) {
+                        error.setText("Нельзя перевести задачу в «Выполнено», пока не выполнены все дочерние задачи");
+                        error.setVisible(true);
+                        return;
+                    }
                     if (!service.changeStatus(task, newStatus, user)) {
-                        error.setText("Недостаточно прав для изменения статуса");
+                        error.setText("Не удалось изменить статус задачи");
                         error.setVisible(true);
                         return;
                     }
@@ -715,6 +723,11 @@ public class MainView extends BaseView {
                 problem = "Выберите исполнителя или заполните блок «Множественное назначение»";
             } else if (creating && assignee.getValue() != null && samePerson(assignee.getValue(), user)) {
                 problem = "Нельзя назначить задачу самому себе";
+            }
+            if (problem == null && !creating && status != null
+                    && status.getValue() == TaskStatus.DONE && !task.isDone()
+                    && service.hasIncompleteSubtasks(task)) {
+                problem = "Нельзя перевести задачу в «Выполнено», пока не выполнены все дочерние задачи";
             }
             LocalDate selectedDue = due.getValue();
             boolean dueInPast = selectedDue != null && selectedDue.isBefore(LocalDate.now());
