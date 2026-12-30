@@ -54,6 +54,14 @@ public class LoginView extends VerticalLayout implements BeforeEnterObserver {
         i18n.getForm().setPassword("Пароль");
         i18n.getForm().setSubmit("Войти");
         i18n.getForm().setForgotPassword("");
+        LoginI18n.ErrorMessage error = i18n.getErrorMessage() == null
+                ? new LoginI18n.ErrorMessage()
+                : i18n.getErrorMessage();
+        error.setTitle("Неправильный логин или пароль");
+        error.setMessage("Проверьте правильность ввода логина и пароля и попробуйте ещё раз.");
+        error.setUsername("Логин");
+        error.setPassword("Пароль");
+        i18n.setErrorMessage(error);
         login.setI18n(i18n);
 
         login.setAction("login");
