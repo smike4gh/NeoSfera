@@ -111,6 +111,13 @@ public class TaskService {
             "ит-лидер кластера", "лидер кластера",
             "ит-лидер команды", "лидер команды");
 
+    private static final Set<String> STREAM_SCOPED_ROLES = Set.of(
+            "ит-куратор стрима", "ит-лидер стрима", "лидер стрима", "куратор стрима");
+    private static final Set<String> CLUSTER_SCOPED_ROLES = Set.of(
+            "ит-лидер кластера", "лидер кластера");
+    private static final Set<String> TEAM_SCOPED_ROLES = Set.of(
+            "ит-лидер команды", "лидер команды");
+
     public boolean canCreate(AppUser user) {
         if (user == null) {
             return false;
@@ -346,30 +353,104 @@ public class TaskService {
         return ids;
     }
 
-    /** Users this user may assign tasks to. A user can never assign a task to themselves. */
+    /**
+     * Users this user may assign a task to in the single-assignee list: only users
+     * positioned below the initiator in the org structure. A user can never assign
+     * a task to themselves.
+     */
     public List<AppUser> assignableFor(AppUser user) {
         if (user == null) {
             return List.of();
         }
-        if (user.getRole() == Role.ADMIN) {
-            List<AppUser> result = new ArrayList<>();
-            for (AppUser u : users.findAll()) {
-                if (!sameUser(u, user)) {
-                    result.add(u);
+        boolean admin = user.getRole() == Role.ADMIN;
+        boolean manager = user.getRole() == Role.MANAGER;
+        if (!admin && !manager && !canCreate(user)) {
+            return List.of();
+        }
+        List<AppUser> result = new ArrayList<>();
+        for (AppUser u : users.findAll()) {
+            if (sameUser(u, user)) {
+                continue;
+            }
+            if (!admin && u.getRole() != Role.EXECUTOR) {
+                continue;
+            }
+            if (isBelowInOrgStructure(u, user)) {
+                result.add(u);
+            }
+        }
+        return result;
+    }
+
+    /**
+     * True when at least one org link of {@code candidate} lies inside the
+     * initiator's structural scope. The upper-hierarchy role of the initiator
+     * determines the scope level: stream > cluster > team.
+     */
+    private static boolean isBelowInOrgStructure(AppUser candidate, AppUser initiator) {
+        if (candidate == null || initiator == null
+                || candidate.getOrgLinks() == null || initiator.getOrgLinks() == null
+                || candidate.getOrgLinks().isEmpty() || initiator.getOrgLinks().isEmpty()) {
+            return false;
+        }
+        List<UserOrgLink> links = initiator.getOrgLinks();
+        boolean streamScope = hasRoleIn(links, STREAM_SCOPED_ROLES);
+        boolean clusterScope = !streamScope && hasRoleIn(links, CLUSTER_SCOPED_ROLES);
+        boolean teamScope = !streamScope && !clusterScope && hasRoleIn(links, TEAM_SCOPED_ROLES);
+        if (!streamScope && !clusterScope && !teamScope) {
+            return false;
+        }
+        Set<String> scopeRoles = streamScope ? STREAM_SCOPED_ROLES
+                : clusterScope ? CLUSTER_SCOPED_ROLES : TEAM_SCOPED_ROLES;
+        for (UserOrgLink scope : links) {
+            if (!roleIn(scope, scopeRoles)) {
+                continue;
+            }
+            for (UserOrgLink cand : candidate.getOrgLinks()) {
+                if (cand == null) {
+                    continue;
+                }
+                if (scope.getDivision() != null && (cand.getDivision() == null
+                        || !scope.getDivision().getId().equals(cand.getDivision().getId()))) {
+                    continue;
+                }
+                if (scope.getStream() != null && (cand.getStream() == null
+                        || !scope.getStream().getId().equals(cand.getStream().getId()))) {
+                    continue;
+                }
+                if ((clusterScope || teamScope) && scope.getCluster() != null
+                        && (cand.getCluster() == null
+                        || !scope.getCluster().getId().equals(cand.getCluster().getId()))) {
+                    continue;
+                }
+                if (teamScope && scope.getTeam() != null && (cand.getTeam() == null
+                        || !scope.getTeam().getId().equals(cand.getTeam().getId()))) {
+                    continue;
+                }
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasRoleIn(List<UserOrgLink> links, Set<String> roles) {
+        if (links != null) {
+            for (UserOrgLink link : links) {
+                if (roleIn(link, roles)) {
+                    return true;
                 }
             }
-            return result;
         }
-        if (user.getRole() == Role.MANAGER) {
-            List<AppUser> result = new ArrayList<>();
-            for (AppUser u : users.findAll()) {
-                if (u.getRole() == Role.EXECUTOR && !sameUser(u, user)) {
-                    result.add(u);
-                }
-            }
-            return result;
+        return false;
+    }
+
+    private static boolean roleIn(UserOrgLink link, Set<String> roles) {
+        if (link == null || link.getTeamRole() == null || link.getTeamRole().getName() == null) {
+            return false;
         }
-        return List.of();
+        String role = link.getTeamRole().getName().trim().toLowerCase(java.util.Locale.ROOT)
+                .replaceAll("\\s+", " ");
+        return roles.contains(role);
     }
 
     public Task add(Task task, AppUser creator) {

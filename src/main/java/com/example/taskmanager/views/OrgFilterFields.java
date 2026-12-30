@@ -272,18 +272,26 @@ public class OrgFilterFields {
     /**
      * «Роль в структуре» shows all roles that belong to structure levels whose
      * fields are still available for filling (not locked/prefilled by the profile).
+     * If all structure fields are locked, team-level roles are shown.
      */
     private void refreshTeamRoles() {
         loading = true;
+        boolean allLocked = streamLocked && clusterLocked && teamLocked;
         List<TeamRole> items = new ArrayList<>();
         for (TeamRole role : allTeamRoles) {
             String level = roleLevel(role);
-            boolean available = switch (level) {
-                case "STREAM" -> !streamLocked;
-                case "CLUSTER" -> !clusterLocked;
-                case "TEAM" -> !teamLocked;
-                default -> false;
-            };
+            boolean available;
+            if (allLocked) {
+                // All structure fields are fixed: fall back to team-level roles.
+                available = "TEAM".equals(level);
+            } else {
+                available = switch (level) {
+                    case "STREAM" -> !streamLocked;
+                    case "CLUSTER" -> !clusterLocked;
+                    case "TEAM" -> !teamLocked;
+                    default -> false;
+                };
+            }
             if (available) {
                 items.add(role);
             }
