@@ -583,6 +583,18 @@ public class MainView extends BaseView {
                 status.setHelperText("Задачу в статусе «Выполнено» нельзя вернуть в другой статус");
             }
         }
+        // In read-only view mode show a plain read-only text field instead of an editable status combo box.
+        Component statusField = status;
+        if (readOnly) {
+            TextField statusView = new TextField("Статус");
+            statusView.setValue(task.getStatus() == null ? "" : task.getStatus().getLabel());
+            statusView.setReadOnly(true);
+            statusView.setWidthFull();
+            if (task.getStatus() == TaskStatus.DONE) {
+                statusView.addClassName("status-done-field");
+            }
+            statusField = statusView;
+        }
 
         DatePicker due = new DatePicker("Срок");
         due.setWidthFull();
@@ -769,8 +781,8 @@ public class MainView extends BaseView {
         form.add(title, description, priority, due);
         form.setColspan(title, 2);
         form.setColspan(description, 2);
-        if (status != null) {
-            form.add(status, assignee);
+        if (statusField != null) {
+            form.add(statusField, assignee);
             form.add(parent, completedAt);
         } else {
             form.add(assignee, parent);
