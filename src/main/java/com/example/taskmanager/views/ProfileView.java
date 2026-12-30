@@ -49,7 +49,6 @@ public class ProfileView extends BaseView {
                        CurrentUserService currentUsers, BuildInfo buildInfo,
                        UserOrgLinkRepository userOrgLinks) {
         super(currentUsers, buildInfo);
-        getStyle().set("max-width", "1140px");
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.currentUsers = currentUsers;

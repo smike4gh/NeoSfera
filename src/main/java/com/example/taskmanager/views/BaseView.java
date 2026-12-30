@@ -39,7 +39,7 @@ public abstract class BaseView extends VerticalLayout {
         setWidthFull();
         setPadding(true);
         setSpacing(true);
-        getStyle().set("max-width", "1380px").set("margin", "0 auto")
+        getStyle().set("width", "100%").set("margin", "0 auto")
                 .set("min-height", "100vh");
     }
 

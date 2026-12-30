@@ -37,7 +37,8 @@ body {
 /* ---------- App shell / header ---------- */
 
 .app-root {
-  max-width: 1380px !important;
+  width: 100%;
+  max-width: 96vw !important;
   margin: 0 auto !important;
   padding: 20px clamp(14px, 2.4vw, 30px) 40px !important;
   gap: 18px !important;
