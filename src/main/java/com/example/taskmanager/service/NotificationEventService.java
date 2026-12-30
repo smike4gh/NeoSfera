@@ -40,7 +40,9 @@ public class NotificationEventService {
         event.setAssigneeLogin(assignee.getUsername());
         event.setAssigneeEmail(assignee.getEmail());
         event.setMessage(message);
-        event.setSentAt(LocalDateTime.now());
+        event.setCreatedAt(LocalDateTime.now());
+        // sent_at намеренно остаётся пустым: его заполнит приложение нотификаций
+        event.setSentAt(null);
         repository.save(event);
     }
 }

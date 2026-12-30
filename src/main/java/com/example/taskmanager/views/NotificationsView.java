@@ -88,6 +88,13 @@ public class NotificationsView extends BaseView {
                 .setComparator(e -> e.getMessage() == null ? "" : e.getMessage())
                 .setFlexGrow(1);
 
+        grid.addColumn(e -> e.getCreatedAt() == null ? "—" : e.getCreatedAt().format(DATE_FMT))
+                .setHeader("Дата создания")
+                .setSortable(true)
+                .setComparator(e -> e.getCreatedAt() == null ? LocalDateTime.MAX : e.getCreatedAt())
+                .setWidth("180px")
+                .setFlexGrow(0);
+
         grid.addColumn(e -> e.getSentAt() == null ? "—" : e.getSentAt().format(DATE_FMT))
                 .setHeader("Дата отправки")
                 .setSortable(true)
@@ -98,7 +105,7 @@ public class NotificationsView extends BaseView {
 
     private void refresh() {
         List<NotificationEvent> events = notifications.findAll(
-                Sort.by(Sort.Direction.DESC, "sentAt", "id"));
+                Sort.by(Sort.Direction.DESC, "createdAt", "id"));
         grid.setItems(events);
         boolean empty = events.isEmpty();
         emptyState.setVisible(empty);

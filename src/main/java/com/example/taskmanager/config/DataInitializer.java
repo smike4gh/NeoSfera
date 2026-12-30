@@ -671,13 +671,21 @@ public class DataInitializer implements CommandLineRunner {
                     + "assignee_login varchar(100) NOT NULL, "
                     + "assignee_email varchar(200), "
                     + "message text NOT NULL, "
-                    + "sent_at timestamp NOT NULL DEFAULT now())");
+                    + "created_at timestamp NOT NULL DEFAULT now(), "
+                    + "sent_at timestamp)");
+            jdbcTemplate.execute("ALTER TABLE notification_events ADD COLUMN IF NOT EXISTS created_at timestamp");
+            jdbcTemplate.execute("UPDATE notification_events SET created_at = COALESCE(created_at, now()) WHERE created_at IS NULL");
+            jdbcTemplate.execute("ALTER TABLE notification_events ALTER COLUMN created_at SET DEFAULT now()");
+            jdbcTemplate.execute("ALTER TABLE notification_events ALTER COLUMN created_at SET NOT NULL");
+            jdbcTemplate.execute("ALTER TABLE notification_events ALTER COLUMN sent_at DROP NOT NULL");
+            jdbcTemplate.execute("ALTER TABLE notification_events ALTER COLUMN sent_at DROP DEFAULT");
             jdbcTemplate.execute("COMMENT ON TABLE notification_events IS 'События для приложения нотификаций'");
             jdbcTemplate.execute("COMMENT ON COLUMN notification_events.id IS 'Идентификатор события'");
             jdbcTemplate.execute("COMMENT ON COLUMN notification_events.assignee_login IS 'Логин исполнителя'");
             jdbcTemplate.execute("COMMENT ON COLUMN notification_events.assignee_email IS 'Email исполнителя'");
             jdbcTemplate.execute("COMMENT ON COLUMN notification_events.message IS 'Текст уведомления'");
-            jdbcTemplate.execute("COMMENT ON COLUMN notification_events.sent_at IS 'Дата отправки'");
+            jdbcTemplate.execute("COMMENT ON COLUMN notification_events.created_at IS 'Дата создания'");
+            jdbcTemplate.execute("COMMENT ON COLUMN notification_events.sent_at IS 'Дата отправки (заполняет приложение нотификаций)'");
         } catch (Exception e) {
             log.debug("Не удалось создать таблицу notification_events: {}", e.getMessage());
         }
