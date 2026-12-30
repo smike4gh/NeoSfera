@@ -33,7 +33,8 @@ import java.util.function.Function;
  * Управление is always fixed from the current user's profile;
  * Стрим / Кластер / Команда / Роль в структуре support multiple selection.
  * An empty multi-select means "all values of the dictionary" within the selected parent scope.
- * Depending on the user's team role, stream / cluster / team can be prefilled and locked.
+ * Depending on the user's role in the structure (the upper-hierarchy role wins when there are several org links),
+ * stream / cluster / team can be prefilled and locked.
  */
 public class OrgFilterFields {
 
@@ -71,12 +72,14 @@ public class OrgFilterFields {
 
         List<UserOrgLink> links = actor == null || actor.getOrgLinks() == null
                 ? List.of() : actor.getOrgLinks();
-        boolean teamScope = hasRoleIn(links, TEAM_SCOPED_ROLES);
-        boolean clusterScope = !teamScope && hasRoleIn(links, CLUSTER_SCOPED_ROLES);
-        boolean streamScope = !teamScope && !clusterScope && hasRoleIn(links, STREAM_SCOPED_ROLES);
-        Set<String> scopeRoles = teamScope ? TEAM_SCOPED_ROLES
+        // If a user has several org links, the upper-hierarchy role wins:
+        // stream-level role > cluster-level role > team-level role.
+        boolean streamScope = hasRoleIn(links, STREAM_SCOPED_ROLES);
+        boolean clusterScope = !streamScope && hasRoleIn(links, CLUSTER_SCOPED_ROLES);
+        boolean teamScope = !streamScope && !clusterScope && hasRoleIn(links, TEAM_SCOPED_ROLES);
+        Set<String> scopeRoles = streamScope ? STREAM_SCOPED_ROLES
                 : clusterScope ? CLUSTER_SCOPED_ROLES
-                : streamScope ? STREAM_SCOPED_ROLES : Set.of();
+                : teamScope ? TEAM_SCOPED_ROLES : Set.of();
         List<UserOrgLink> scopeLinks = teamScope || clusterScope || streamScope
                 ? links.stream().filter(l -> roleIn(l, scopeRoles)).toList()
                 : links;
