@@ -59,6 +59,7 @@ public class OrgFilterFields {
     private final boolean streamLocked;
     private final boolean clusterLocked;
     private final boolean teamLocked;
+    private boolean fieldsEnabled = true;
     private boolean loading;
 
     public OrgFilterFields(DivisionRepository divisions, StreamRepository streams,
@@ -149,7 +150,7 @@ public class OrgFilterFields {
             team.setValue(lockedTeams);
             team.setEnabled(false);
         }
-        teamRole.setItems(allTeamRoles);
+        refreshTeamRoles();
 
         division.getElement().setAttribute("aria-label", "Управление");
         stream.getElement().setAttribute("aria-label", "Стрим");
@@ -161,11 +162,18 @@ public class OrgFilterFields {
             if (!loading && e.isFromClient()) {
                 refreshClusters();
                 refreshTeams();
+                refreshTeamRoles();
             }
         });
         cluster.addValueChangeListener(e -> {
             if (!loading && e.isFromClient()) {
                 refreshTeams();
+                refreshTeamRoles();
+            }
+        });
+        team.addValueChangeListener(e -> {
+            if (!loading && e.isFromClient()) {
+                refreshTeamRoles();
             }
         });
     }
@@ -225,11 +233,12 @@ public class OrgFilterFields {
 
     /** Enables/disables editable filter fields; locked profile fields always stay disabled. */
     public void setEnabled(boolean enabled) {
+        fieldsEnabled = enabled;
         division.setEnabled(false);
         stream.setEnabled(enabled && !streamLocked);
         cluster.setEnabled(enabled && !clusterLocked);
         team.setEnabled(enabled && !teamLocked);
-        teamRole.setEnabled(enabled);
+        teamRole.setEnabled(enabled && !availableTeamRoles.isEmpty());
     }
 
     /** True when none of the editable multi-select filters is selected (empty = all values). */
@@ -256,6 +265,58 @@ public class OrgFilterFields {
         team.setItems(items);
         team.setValue(valid);
         loading = false;
+    }
+
+    private final List<TeamRole> availableTeamRoles = new ArrayList<>();
+
+    /**
+     * «Роль в структуре» shows only roles of the highest still-unfilled structure
+     * level: unfilled stream -> stream roles, otherwise unfilled cluster -> cluster
+     * roles, otherwise unfilled team -> team roles. If all levels are filled, no roles.
+     */
+    private void refreshTeamRoles() {
+        loading = true;
+        String targetLevel = null;
+        if (getStreams().isEmpty()) {
+            targetLevel = "STREAM";
+        } else if (getClusters().isEmpty()) {
+            targetLevel = "CLUSTER";
+        } else if (getTeams().isEmpty()) {
+            targetLevel = "TEAM";
+        }
+        List<TeamRole> items = new ArrayList<>();
+        if (targetLevel != null) {
+            for (TeamRole role : allTeamRoles) {
+                if (targetLevel.equals(roleLevel(role))) {
+                    items.add(role);
+                }
+            }
+        }
+        availableTeamRoles.clear();
+        availableTeamRoles.addAll(items);
+        Set<TeamRole> valid = retainValid(teamRole.getValue(), items, TeamRole::getId);
+        teamRole.setItems(items);
+        teamRole.setValue(valid);
+        teamRole.setPlaceholder(items.isEmpty() ? "нет доступных значений" : "все значения");
+        teamRole.setEnabled(fieldsEnabled && !items.isEmpty());
+        loading = false;
+    }
+
+    private static String roleLevel(TeamRole role) {
+        if (role == null || role.getName() == null) {
+            return "";
+        }
+        String n = role.getName().trim().toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
+        if (n.contains("стрим")) {
+            return "STREAM";
+        }
+        if (n.contains("кластер")) {
+            return "CLUSTER";
+        }
+        if (n.contains("команд")) {
+            return "TEAM";
+        }
+        return "";
     }
 
     private List<Stream> filteredStreams() {
