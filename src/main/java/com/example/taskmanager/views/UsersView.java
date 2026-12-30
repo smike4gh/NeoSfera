@@ -210,13 +210,15 @@ public class UsersView extends BaseView {
         List<AppRole> roleItems = new ArrayList<>(appRoles.findAll());
         roleItems.sort(Comparator.comparing(AppRole::getId));
         if (!adminActor) {
-            List<AppRole> onlyExecutor = new ArrayList<>();
+            // A manager may add users with either the MANAGER or EXECUTOR application role.
+            List<AppRole> allowed = new ArrayList<>();
             for (AppRole r : roleItems) {
-                if (r.getCode() != null && "EXECUTOR".equalsIgnoreCase(r.getCode().trim())) {
-                    onlyExecutor.add(r);
+                String code = r.getCode() == null ? "" : r.getCode().trim();
+                if ("MANAGER".equalsIgnoreCase(code) || "EXECUTOR".equalsIgnoreCase(code)) {
+                    allowed.add(r);
                 }
             }
-            roleItems = onlyExecutor;
+            roleItems = allowed;
         }
         appRole.setItems(roleItems);
 
@@ -255,7 +257,7 @@ public class UsersView extends BaseView {
         } else {
             appRole.setValue(findRoleCode(roleItems, "EXECUTOR"));
             if (!adminActor) {
-                appRole.setEnabled(false);
+                appRole.setEnabled(true);
             }
         }
         final int preservedExistingLinks = preservedLinkCount;
