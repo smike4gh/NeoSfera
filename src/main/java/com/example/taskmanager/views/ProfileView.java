@@ -72,12 +72,11 @@ public class ProfileView extends BaseView {
         username.setReadOnly(true);
         appRole.setValue(user.getAppRoleName());
         appRole.setReadOnly(true);
-        // Only an administrator may edit profile fields; other roles change their password only.
-        boolean canEditProfile = user.getRole() == Role.ADMIN;
+        // Every user may edit their own full name and email in the profile.
         fullName.setValue(user.getFullName() == null ? "" : user.getFullName());
         email.setValue(user.getEmail() == null ? "" : user.getEmail());
-        fullName.setReadOnly(!canEditProfile);
-        email.setReadOnly(!canEditProfile);
+        fullName.setReadOnly(false);
+        email.setReadOnly(false);
         fullName.setWidthFull();
         email.setWidthFull();
         username.setWidthFull();
@@ -98,13 +97,7 @@ public class ProfileView extends BaseView {
         HorizontalLayout profileFooter = new HorizontalLayout();
         profileFooter.addClassName("app-form-actions");
         profileFooter.setWidthFull();
-        if (canEditProfile) {
-            profileFooter.add(saveProfile, profileMessage);
-        } else {
-            Span profileHint = new Span("Изменение ФИО и почты доступно только администратору");
-            profileHint.addClassName("app-card-hint");
-            profileFooter.add(profileHint);
-        }
+        profileFooter.add(saveProfile, profileMessage);
 
         VerticalLayout profileCard = new VerticalLayout();
         profileCard.addClassName("app-card");
@@ -164,10 +157,6 @@ public class ProfileView extends BaseView {
     private void saveProfile() {
         AppUser user = currentUsers.get();
         if (user == null) {
-            return;
-        }
-        if (user.getRole() != Role.ADMIN) {
-            showProfileMessage("Изменение профиля недоступно для вашей роли", true);
             return;
         }
         String fn = fullName.getValue() == null ? "" : fullName.getValue().trim();
