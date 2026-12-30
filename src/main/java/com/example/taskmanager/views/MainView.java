@@ -583,9 +583,13 @@ public class MainView extends BaseView {
                 status.setHelperText("Задачу в статусе «Выполнено» нельзя вернуть в другой статус");
             }
         }
-        // In read-only view mode show a plain read-only text field instead of an editable status combo box.
+        // In read-only view mode the executor (or any user who may change the status)
+        // can still change the task status; DONE tasks stay read-only for executors.
+        final boolean canChangeStatusInView = readOnly && status != null
+                && service.canChangeStatus(task, user)
+                && (!task.isDone() || service.canReopenCompleted(user));
         Component statusField = status;
-        if (readOnly) {
+        if (readOnly && !canChangeStatusInView) {
             TextField statusView = new TextField("Статус");
             statusView.setValue(task.getStatus() == null ? "" : task.getStatus().getLabel());
             statusView.setReadOnly(true);
@@ -682,8 +686,23 @@ public class MainView extends BaseView {
         save.addClassName("app-primary");
         Button cancel = new Button(readOnly ? "Закрыть" : "Отмена", e -> dialog.close());
         cancel.addClassName("app-ghost");
-        if (readOnly) {
+        if (readOnly && !canChangeStatusInView) {
             save.setVisible(false);
+        }
+
+        if (readOnly && canChangeStatusInView) {
+            save.addClickListener(e -> {
+                TaskStatus newStatus = status.getValue();
+                if (newStatus != null && newStatus != task.getStatus()) {
+                    if (!service.changeStatus(task, newStatus, user)) {
+                        error.setText("Недостаточно прав для изменения статуса");
+                        error.setVisible(true);
+                        return;
+                    }
+                }
+                dialog.close();
+                refresh(currentUsers.get());
+            });
         }
 
         if (!readOnly) save.addClickListener(e -> {
@@ -769,9 +788,8 @@ public class MainView extends BaseView {
             due.setReadOnly(true);
             assignee.setReadOnly(true);
             parent.setReadOnly(true);
-            if (status != null) {
+            if (status != null && !canChangeStatusInView) {
                 status.setReadOnly(true);
-                // ComboBox can still expose its selector in some browsers; disable it fully in view mode.
                 status.setEnabled(false);
             }
         }
