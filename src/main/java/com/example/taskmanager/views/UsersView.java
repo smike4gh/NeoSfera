@@ -311,7 +311,7 @@ public class UsersView extends BaseView {
         linksHeader.setJustifyContentMode(FlexComponent.JustifyContentMode.BETWEEN);
         Span scopeHint = new Span();
         if (!adminActor) {
-            scopeHint.setText("Доступны только связки в рамках ваших назначенных управлений, стримов, кластеров и команд");
+            scopeHint.setText("Доступны только связки в рамках вашего уровня оргструктуры согласно роли в структуре (стрим → кластер → команда)");
             scopeHint.getStyle().set("font-size", "12px").set("color", "var(--lumo-secondary-text-color)");
         }
         refreshLinks.run();
@@ -461,11 +461,7 @@ public class UsersView extends BaseView {
         dialog.setWidth("700px");
         dialog.setHeaderTitle(link == null ? "Новая связка" : "Связка оргструктуры");
 
-        OrgFields fields = new OrgFields(divisions, streams, clusters, teams, teamRoles,
-                adminActor ? null : userScope.allowedDivisions(actor),
-                adminActor ? null : userScope.allowedStreams(actor),
-                adminActor ? null : userScope.allowedClusters(actor),
-                adminActor ? null : userScope.allowedTeams(actor));
+        OrgFields fields = new OrgFields(divisions, streams, clusters, teams, teamRoles, actor);
         fields.setLink(link);
 
         Span error = new Span();

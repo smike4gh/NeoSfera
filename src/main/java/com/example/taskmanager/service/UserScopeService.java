@@ -15,7 +15,9 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Scoped user management for the MANAGER application role:
@@ -45,12 +47,11 @@ public class UserScopeService {
         if (actor.getRole() != Role.MANAGER) {
             return result;
         }
-        List<UserOrgLink> scope = managerLinks(actor);
         for (AppUser u : all) {
             if (u.getRole() == Role.ADMIN) {
                 continue;
             }
-            if (sameUser(actor, u) || hasScopeLink(u, scope)) {
+            if (sameUser(actor, u) || hasScopeLink(u, actor)) {
                 result.add(u);
             }
         }
@@ -79,7 +80,7 @@ public class UserScopeService {
         if (target.getRole() != Role.EXECUTOR || sameUser(actor, target)) {
             return false;
         }
-        return hasScopeLink(target, managerLinks(actor));
+        return hasScopeLink(target, actor);
     }
 
     /** True when the link belongs to at least one of the manager's assigned org links. */
@@ -93,12 +94,7 @@ public class UserScopeService {
         if (actor.getRole() != Role.MANAGER) {
             return false;
         }
-        for (UserOrgLink scope : managerLinks(actor)) {
-            if (matchesScope(candidate, scope)) {
-                return true;
-            }
-        }
-        return false;
+        return candidateMatchesScope(candidate, actor);
     }
 
     // ---- allowed dictionary values for a manager's link editors ----
@@ -179,15 +175,96 @@ public class UserScopeService {
         return links.findByUserIdOrderByIdAsc(manager.getId());
     }
 
-    private static boolean hasScopeLink(AppUser target, List<UserOrgLink> scope) {
+    private static final Set<String> STREAM_SCOPED_ROLES = Set.of(
+            "ит-куратор стрима", "ит-лидер стрима", "лидер стрима", "куратор стрима");
+    private static final Set<String> CLUSTER_SCOPED_ROLES = Set.of(
+            "ит-лидер кластера", "лидер кластера");
+    private static final Set<String> TEAM_SCOPED_ROLES = Set.of(
+            "ит-лидер команды", "лидер команды");
+
+    private enum ScopeLevel { NONE, STREAM, CLUSTER, TEAM }
+
+    private static ScopeLevel scopeLevel(AppUser manager) {
+        List<UserOrgLink> links = manager == null || manager.getOrgLinks() == null
+                ? List.of() : manager.getOrgLinks();
+        if (hasRoleIn(links, STREAM_SCOPED_ROLES)) {
+            return ScopeLevel.STREAM;
+        }
+        if (hasRoleIn(links, CLUSTER_SCOPED_ROLES)) {
+            return ScopeLevel.CLUSTER;
+        }
+        if (hasRoleIn(links, TEAM_SCOPED_ROLES)) {
+            return ScopeLevel.TEAM;
+        }
+        return ScopeLevel.NONE;
+    }
+
+    private List<UserOrgLink> scopedLinks(AppUser manager, ScopeLevel level) {
+        List<UserOrgLink> all = managerLinks(manager);
+        if (level == ScopeLevel.NONE) {
+            return all;
+        }
+        Set<String> roles = level == ScopeLevel.STREAM ? STREAM_SCOPED_ROLES
+                : level == ScopeLevel.CLUSTER ? CLUSTER_SCOPED_ROLES : TEAM_SCOPED_ROLES;
+        List<UserOrgLink> result = new ArrayList<>();
+        for (UserOrgLink l : all) {
+            if (roleIn(l, roles)) {
+                result.add(l);
+            }
+        }
+        return result.isEmpty() ? all : result;
+    }
+
+    private boolean hasScopeLink(AppUser target, AppUser manager) {
+        ScopeLevel level = scopeLevel(manager);
+        List<UserOrgLink> scope = scopedLinks(manager, level);
+        if (target == null || target.getOrgLinks() == null) {
+            return false;
+        }
         for (UserOrgLink candidate : target.getOrgLinks()) {
             for (UserOrgLink s : scope) {
-                if (matchesScope(candidate, s)) {
+                if (matchesScope(candidate, s, level)) {
                     return true;
                 }
             }
         }
         return false;
+    }
+
+    private boolean candidateMatchesScope(UserOrgLink candidate, AppUser manager) {
+        ScopeLevel level = scopeLevel(manager);
+        for (UserOrgLink s : scopedLinks(manager, level)) {
+            if (matchesScope(candidate, s, level)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Role-based manager scope: stream-level role covers the whole stream,
+     * cluster-level role covers the cluster, team-level role covers the team.
+     * Without a leadership structural role, all non-null fields must match.
+     */
+    private static boolean matchesScope(UserOrgLink candidate, UserOrgLink scope, ScopeLevel level) {
+        if (scope.getDivision() != null && (candidate.getDivision() == null
+                || !sameId(scope.getDivision().getId(), candidate.getDivision().getId()))) {
+            return false;
+        }
+        if (scope.getStream() != null && (candidate.getStream() == null
+                || !sameId(scope.getStream().getId(), candidate.getStream().getId()))) {
+            return false;
+        }
+        if ((level == ScopeLevel.CLUSTER || level == ScopeLevel.TEAM)
+                && scope.getCluster() != null && (candidate.getCluster() == null
+                || !sameId(scope.getCluster().getId(), candidate.getCluster().getId()))) {
+            return false;
+        }
+        if (level == ScopeLevel.TEAM && scope.getTeam() != null && (candidate.getTeam() == null
+                || !sameId(scope.getTeam().getId(), candidate.getTeam().getId()))) {
+            return false;
+        }
+        return true;
     }
 
     /** Candidate link matches a scope link when every non-null field of the scope link is equal. */
@@ -222,5 +299,25 @@ public class UserScopeService {
     private static <T> List<T> sortById(List<T> items, java.util.function.Function<T, Long> idFn) {
         items.sort(Comparator.comparing(idFn, Comparator.nullsLast(Comparator.naturalOrder())));
         return items;
+    }
+
+    private static boolean hasRoleIn(List<UserOrgLink> links, Set<String> roles) {
+        if (links != null) {
+            for (UserOrgLink link : links) {
+                if (roleIn(link, roles)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean roleIn(UserOrgLink link, Set<String> roles) {
+        if (link == null || link.getTeamRole() == null || link.getTeamRole().getName() == null) {
+            return false;
+        }
+        String role = link.getTeamRole().getName().trim().toLowerCase(Locale.ROOT)
+                .replaceAll("\\s+", " ");
+        return roles.contains(role);
     }
 }
