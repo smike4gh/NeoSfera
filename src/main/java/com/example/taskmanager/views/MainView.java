@@ -436,6 +436,19 @@ public class MainView extends BaseView {
             return actions;
         }).setHeader("").setWidth("64px").setFlexGrow(0);
 
+        grid.addItemDoubleClickListener(event -> {
+            Task task = event.getItem();
+            if (task == null || user == null) {
+                return;
+            }
+            boolean executorRole = user.getRole() == Role.EXECUTOR;
+            if (!executorRole && service.canEdit(task, user)) {
+                openTaskDialog(task, user);
+            } else if (service.canView(task, user)) {
+                openTaskDialog(task, user, true);
+            }
+        });
+
         return grid;
     }
 
@@ -746,6 +759,8 @@ public class MainView extends BaseView {
             parent.setReadOnly(true);
             if (status != null) {
                 status.setReadOnly(true);
+                // ComboBox can still expose its selector in some browsers; disable it fully in view mode.
+                status.setEnabled(false);
             }
         }
 
