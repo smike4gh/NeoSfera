@@ -641,6 +641,8 @@ public class MainView extends BaseView {
                 problem = "Введите название задачи";
             } else if (assignee.getValue() == null && !hasMultiFilter) {
                 problem = "Выберите исполнителя или заполните блок «Множественное назначение»";
+            } else if (creating && assignee.getValue() != null && samePerson(assignee.getValue(), user)) {
+                problem = "Нельзя назначить задачу самому себе";
             }
             LocalDate selectedDue = due.getValue();
             boolean dueInPast = selectedDue != null && selectedDue.isBefore(LocalDate.now());
@@ -663,11 +665,17 @@ public class MainView extends BaseView {
                     created.setParent(parent.getValue());
                     service.add(created, user);
                 } else {
-                    List<AppUser> targets = service.usersMatchingOrgFilter(
+                    List<AppUser> matched = service.usersMatchingOrgFilter(
                             multi.getDivision(), multi.getStreams(), multi.getClusters(),
                             multi.getTeams(), multi.getTeamRoles());
+                    boolean matchedSelf = matched.stream().anyMatch(t -> samePerson(t, user));
+                    List<AppUser> targets = matched.stream()
+                            .filter(t -> !samePerson(t, user))
+                            .collect(Collectors.toList());
                     if (targets.isEmpty()) {
-                        error.setText("По заданным условиям множественного назначения не найден ни один пользователь");
+                        error.setText(matchedSelf
+                                ? "Нельзя назначить задачу самому себе — выберите других исполнителей"
+                                : "По заданным условиям множественного назначения не найден ни один пользователь");
                         error.setVisible(true);
                         return;
                     }
@@ -724,8 +732,8 @@ public class MainView extends BaseView {
             multiBox.setSpacing(false);
             Span multiTitle = new Span("Множественное назначение");
             multiTitle.addClassName("section-title");
-            Span multiHint = new Span("Если исполнитель не выбран, задача создастся всем пользователям, "
-                    + "подходящим под выбранные условия. Управление заполнено из вашего профиля. "
+            Span multiHint = new Span("Если исполнитель не выбран, задача создастся всем подходящим пользователям, кроме вас. "
+                    + "Управление заполнено из вашего профиля. "
                     + "Остальные поля поддерживают множественный выбор; пустое поле означает все значения справочника. "
                     + "Поля, ограниченные вашей ролью в структуре, уже заполнены из профиля и недоступны для изменения.");
             multiHint.addClassName("section-hint");
@@ -748,6 +756,10 @@ public class MainView extends BaseView {
         Long num = t.getNumber() == null ? t.getId() : t.getNumber();
         String title = t.getTitle() == null ? "" : t.getTitle();
         return num == null ? title : "№ " + num + " — " + title;
+    }
+
+    private static boolean samePerson(AppUser a, AppUser b) {
+        return a != null && b != null && a.getId() != null && a.getId().equals(b.getId());
     }
 
     private static String assigneeContacts(AppUser u) {

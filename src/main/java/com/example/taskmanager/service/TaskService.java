@@ -346,18 +346,24 @@ public class TaskService {
         return ids;
     }
 
-    /** Users this user may assign tasks to. */
+    /** Users this user may assign tasks to. A user can never assign a task to themselves. */
     public List<AppUser> assignableFor(AppUser user) {
         if (user == null) {
             return List.of();
         }
         if (user.getRole() == Role.ADMIN) {
-            return users.findAll();
+            List<AppUser> result = new ArrayList<>();
+            for (AppUser u : users.findAll()) {
+                if (!sameUser(u, user)) {
+                    result.add(u);
+                }
+            }
+            return result;
         }
         if (user.getRole() == Role.MANAGER) {
             List<AppUser> result = new ArrayList<>();
             for (AppUser u : users.findAll()) {
-                if (u.getRole() == Role.EXECUTOR || sameUser(u, user)) {
+                if (u.getRole() == Role.EXECUTOR && !sameUser(u, user)) {
                     result.add(u);
                 }
             }
@@ -372,6 +378,9 @@ public class TaskService {
         }
         if (task.getDueDate() != null && task.getDueDate().isBefore(LocalDate.now())) {
             throw new IllegalArgumentException("Срок задачи не может быть в прошлом");
+        }
+        if (sameUser(task.getAssignee(), creator)) {
+            throw new IllegalArgumentException("Нельзя назначить задачу самому себе");
         }
         task.setId(null);
         task.setCreatedBy(creator);
