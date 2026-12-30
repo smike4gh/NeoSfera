@@ -548,9 +548,19 @@ public class MainView extends BaseView {
 
         DatePicker due = new DatePicker("Срок");
         due.setWidthFull();
+        due.setHelperText("Необязательно. Прошедшую дату выбрать нельзя");
         if (!creating) {
             due.setValue(task.getDueDate());
         }
+        due.addValueChangeListener(ev -> {
+            LocalDate v = ev.getValue();
+            boolean past = v != null && v.isBefore(LocalDate.now())
+                    && (creating || task.getDueDate() == null || !v.equals(task.getDueDate()));
+            due.setInvalid(past);
+            if (past) {
+                due.setErrorMessage("Дата не может быть в прошлом");
+            }
+        });
 
         TextField completedAt = new TextField("Дата исполнения");
         completedAt.setReadOnly(true);
@@ -631,6 +641,12 @@ public class MainView extends BaseView {
                 problem = "Введите название задачи";
             } else if (assignee.getValue() == null && !hasMultiFilter) {
                 problem = "Выберите исполнителя или заполните блок «Множественное назначение»";
+            }
+            LocalDate selectedDue = due.getValue();
+            boolean dueInPast = selectedDue != null && selectedDue.isBefore(LocalDate.now());
+            boolean dueChangedToPast = dueInPast && (creating || !selectedDue.equals(task.getDueDate()));
+            if (problem == null && dueChangedToPast) {
+                problem = "Срок задачи не может быть в прошлом — выберите сегодняшнюю или будущую дату либо оставьте поле пустым";
             }
             if (problem != null) {
                 error.setText(problem);

@@ -36,9 +36,23 @@ public class NotificationEventService {
         if (actor != null && assignee.getId() != null && assignee.getId().equals(actor.getId())) {
             return;
         }
+        notifyUser(assignee, message);
+    }
+
+    /**
+     * Queues a notification to an arbitrary application user (for example,
+     * password reset instructions). Unlike task events, self-notification is allowed.
+     */
+    public void notifyUser(AppUser recipient, String message) {
+        if (recipient == null || message == null || message.isBlank()) {
+            return;
+        }
+        if (recipient.getUsername() == null || recipient.getUsername().isBlank()) {
+            return;
+        }
         NotificationEvent event = new NotificationEvent();
-        event.setAssigneeLogin(assignee.getUsername());
-        event.setAssigneeEmail(assignee.getEmail());
+        event.setAssigneeLogin(recipient.getUsername());
+        event.setAssigneeEmail(recipient.getEmail());
         event.setMessage(message);
         event.setCreatedAt(LocalDateTime.now());
         // sent_at намеренно остаётся пустым: его заполнит приложение нотификаций

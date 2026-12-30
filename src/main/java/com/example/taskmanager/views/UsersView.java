@@ -14,6 +14,7 @@ import com.example.taskmanager.repository.TeamRepository;
 import com.example.taskmanager.repository.TeamRoleRepository;
 import com.example.taskmanager.repository.UserOrgLinkRepository;
 import com.example.taskmanager.service.CurrentUserService;
+import com.example.taskmanager.service.NotificationEventService;
 import com.example.taskmanager.service.UserScopeService;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.button.Button;
@@ -37,6 +38,7 @@ import com.vaadin.flow.router.Route;
 import jakarta.annotation.security.RolesAllowed;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -60,6 +62,7 @@ public class UsersView extends BaseView {
     private final AppRoleRepository appRoles;
     private final UserOrgLinkRepository userOrgLinks;
     private final UserScopeService userScope;
+    private final NotificationEventService notificationEvents;
     private final Grid<AppUser> grid = new Grid<>(AppUser.class, false);
 
     public UsersView(AppUserRepository users, PasswordEncoder passwordEncoder,
@@ -68,7 +71,8 @@ public class UsersView extends BaseView {
                      ClusterRepository clusters, TeamRepository teams,
                      TeamRoleRepository teamRoles, AppRoleRepository appRoles,
                      UserOrgLinkRepository userOrgLinks,
-                     UserScopeService userScope) {
+                     UserScopeService userScope,
+                     NotificationEventService notificationEvents) {
         super(currentUsers, buildInfo);
         this.users = users;
         this.passwordEncoder = passwordEncoder;
@@ -81,6 +85,7 @@ public class UsersView extends BaseView {
         this.appRoles = appRoles;
         this.userOrgLinks = userOrgLinks;
         this.userScope = userScope;
+        this.notificationEvents = notificationEvents;
 
         add(buildTopBar(UsersView.class));
 
@@ -194,8 +199,10 @@ public class UsersView extends BaseView {
         email.setRequiredIndicatorVisible(true);
         TextField username = new TextField("Логин");
         username.setRequiredIndicatorVisible(true);
-        PasswordField password = new PasswordField(existing == null ? "Пароль" : "Новый пароль (необязательно)");
-        password.setHelperText(existing == null ? "Минимум 6 символов" : "Оставьте пустым, чтобы не менять");
+        PasswordField password = existing == null ? new PasswordField("Пароль") : null;
+        if (password != null) {
+            password.setHelperText("Минимум 6 символов");
+        }
 
         ComboBox<AppRole> appRole = new ComboBox<>("Роль в приложении");
         appRole.setRequiredIndicatorVisible(true);
@@ -240,7 +247,6 @@ public class UsersView extends BaseView {
             if (self) {
                 username.setEnabled(false);
                 appRole.setEnabled(false);
-                password.setLabel("Сменить свой пароль (необязательно)");
             }
             if (!adminActor) {
                 username.setEnabled(false);
@@ -314,6 +320,40 @@ public class UsersView extends BaseView {
         error.getStyle().set("color", "#c62828");
         error.setVisible(false);
 
+        VerticalLayout resetBox = null;
+        if (existing != null && actor != null
+                && (actor.getRole() == Role.ADMIN || actor.getRole() == Role.MANAGER)) {
+            Button resetPassword = new Button("Сбросить пароль", new Icon(VaadinIcon.REFRESH));
+            resetPassword.addClassName("reset-password-btn");
+            Span resetHint = new Span("Сгенерирует временный пароль и отправит его пользователю через таблицу уведомлений");
+            resetHint.getStyle().set("font-size", "12px")
+                    .set("color", "var(--lumo-secondary-text-color)");
+            Span resetStatus = new Span();
+            resetStatus.getStyle().set("font-size", "12px");
+            resetStatus.setVisible(false);
+            resetPassword.addClickListener(ev -> {
+                if (existing.getId() == null) {
+                    return;
+                }
+                String temp = generateTemporaryPassword();
+                existing.setPassword(passwordEncoder.encode(temp));
+                existing.setPasswordChangedAt(LocalDateTime.now());
+                users.save(existing);
+                String by = actor.getRole() == Role.ADMIN ? "Администратор" : "Руководитель";
+                notificationEvents.notifyUser(existing,
+                        by + " сбросил ваш пароль. Новый временный пароль: " + temp
+                                + ". Смените его после входа в профиле.");
+                resetStatus.setText("Пароль сброшен. Уведомление для " + existing.getUsername()
+                        + " добавлено в таблицу уведомлений.");
+                resetStatus.getStyle().set("color", "var(--lumo-success-text-color)");
+                resetStatus.setVisible(true);
+            });
+            resetBox = new VerticalLayout(resetPassword, resetHint, resetStatus);
+            resetBox.setPadding(false);
+            resetBox.setSpacing(false);
+            resetBox.setWidthFull();
+        }
+
         Button save = new Button("Сохранить", e -> {});
         save.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
         Button cancel = new Button("Отмена", e -> dialog.close());
@@ -323,7 +363,7 @@ public class UsersView extends BaseView {
             String fn = fullName.getValue() == null ? "" : fullName.getValue().trim();
             String em = email.getValue() == null ? "" : email.getValue().trim();
             String un = username.getValue() == null ? "" : username.getValue().trim();
-            String pw = password.getValue() == null ? "" : password.getValue();
+            String pw = password == null || password.getValue() == null ? "" : password.getValue();
 
             String problem = null;
             if (fn.isEmpty()) {
@@ -381,7 +421,7 @@ public class UsersView extends BaseView {
                 target.setUsername(un);
                 target.setAppRole(appRole.getValue());
             }
-            if (!pw.isEmpty()) {
+            if (existing == null && !pw.isEmpty()) {
                 target.setPassword(passwordEncoder.encode(pw));
                 target.setPasswordChangedAt(LocalDateTime.now());
             }
@@ -402,7 +442,15 @@ public class UsersView extends BaseView {
         FormLayout form = new FormLayout();
         form.setResponsiveSteps(new FormLayout.ResponsiveStep("0", 1),
                 new FormLayout.ResponsiveStep("520px", 2));
-        form.add(fullName, email, username, password, appRole);
+        form.add(fullName, email, username);
+        if (password != null) {
+            form.add(password);
+        }
+        form.add(appRole);
+        if (resetBox != null) {
+            form.add(resetBox);
+            form.setColspan(resetBox, 2);
+        }
         form.add(error);
         dialog.add(form, linksHeader, scopeHint, linksList, new HorizontalLayout(save, cancel));
         dialog.open();
@@ -477,5 +525,18 @@ public class UsersView extends BaseView {
             }
         }
         return null;
+    }
+
+    private static String generateTemporaryPassword() {
+        final String chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+        SecureRandom random = new SecureRandom();
+        StringBuilder out = new StringBuilder(10);
+        do {
+            out.setLength(0);
+            for (int i = 0; i < 10; i++) {
+                out.append(chars.charAt(random.nextInt(chars.length())));
+            }
+        } while (!out.chars().anyMatch(Character::isDigit) || !out.chars().anyMatch(Character::isLetter));
+        return out.toString();
     }
 }

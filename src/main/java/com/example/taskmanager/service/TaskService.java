@@ -328,6 +328,12 @@ public class TaskService {
     }
 
     public Task add(Task task, AppUser creator) {
+        if (task == null || creator == null) {
+            return null;
+        }
+        if (task.getDueDate() != null && task.getDueDate().isBefore(LocalDate.now())) {
+            throw new IllegalArgumentException("Срок задачи не может быть в прошлом");
+        }
         task.setId(null);
         task.setCreatedBy(creator);
         Task saved = repository.save(task);
@@ -347,6 +353,10 @@ public class TaskService {
                     boolean wasDone = t.isDone();
                     if (wasDone && changes.getStatus() != null && changes.getStatus() != TaskStatus.DONE
                             && !canReopenCompleted(user)) {
+                        return false;
+                    }
+                    if (changes.getDueDate() != null && changes.getDueDate().isBefore(LocalDate.now())
+                            && !changes.getDueDate().equals(t.getDueDate())) {
                         return false;
                     }
                     TaskStatus oldStatus = t.getStatus();
