@@ -270,26 +270,22 @@ public class OrgFilterFields {
     private final List<TeamRole> availableTeamRoles = new ArrayList<>();
 
     /**
-     * «Роль в структуре» shows only roles of the highest still-unfilled structure
-     * level: unfilled stream -> stream roles, otherwise unfilled cluster -> cluster
-     * roles, otherwise unfilled team -> team roles. If all levels are filled, no roles.
+     * «Роль в структуре» shows all roles that belong to structure levels whose
+     * fields are still available for filling (not locked/prefilled by the profile).
      */
     private void refreshTeamRoles() {
         loading = true;
-        String targetLevel = null;
-        if (getStreams().isEmpty()) {
-            targetLevel = "STREAM";
-        } else if (getClusters().isEmpty()) {
-            targetLevel = "CLUSTER";
-        } else if (getTeams().isEmpty()) {
-            targetLevel = "TEAM";
-        }
         List<TeamRole> items = new ArrayList<>();
-        if (targetLevel != null) {
-            for (TeamRole role : allTeamRoles) {
-                if (targetLevel.equals(roleLevel(role))) {
-                    items.add(role);
-                }
+        for (TeamRole role : allTeamRoles) {
+            String level = roleLevel(role);
+            boolean available = switch (level) {
+                case "STREAM" -> !streamLocked;
+                case "CLUSTER" -> !clusterLocked;
+                case "TEAM" -> !teamLocked;
+                default -> false;
+            };
+            if (available) {
+                items.add(role);
             }
         }
         availableTeamRoles.clear();
