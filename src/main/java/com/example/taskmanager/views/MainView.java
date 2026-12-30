@@ -583,6 +583,8 @@ public class MainView extends BaseView {
         ComboBox<Priority> priority = new ComboBox<>("Приоритет", Priority.values());
         priority.setValue(creating ? Priority.MEDIUM : (task.getPriority() == null ? Priority.MEDIUM : task.getPriority()));
         priority.setWidthFull();
+        applyPriorityColor(priority, priority.getValue());
+        priority.addValueChangeListener(e -> applyPriorityColor(priority, e.getValue()));
 
         // В диалоге создания статус не выбирается: новая задача всегда «Назначено».
         ComboBox<TaskStatus> status = creating ? null : buildStatusCombo(task.getStatus());
@@ -605,9 +607,7 @@ public class MainView extends BaseView {
             statusView.setValue(task.getStatus() == null ? "" : task.getStatus().getLabel());
             statusView.setReadOnly(true);
             statusView.setWidthFull();
-            if (task.getStatus() == TaskStatus.DONE) {
-                statusView.addClassName("status-done-field");
-            }
+            applyStatusColor(statusView, task.getStatus());
             statusField = statusView;
         }
 
@@ -860,7 +860,18 @@ public class MainView extends BaseView {
             multiBox.add(multiTitle, multiHint, multi.getTreeComponent());
             multiBlock = multiBox;
         }
-        HorizontalLayout buttons = new HorizontalLayout(cancel, save);
+        Button commentsButton = null;
+        if (!creating && task != null && service.canComment(task, user)) {
+            commentsButton = new Button("Комментарии", new Icon(VaadinIcon.COMMENT_O));
+            commentsButton.addThemeVariants(ButtonVariant.LUMO_TERTIARY);
+            commentsButton.addClassName("app-ghost");
+            commentsButton.addClickListener(e -> openComments(task, user));
+        }
+        HorizontalLayout buttons = new HorizontalLayout();
+        if (commentsButton != null) {
+            buttons.add(commentsButton);
+        }
+        buttons.add(cancel, save);
         buttons.addClassName("dialog-actions");
         buttons.setWidthFull();
         buttons.setJustifyContentMode(FlexComponent.JustifyContentMode.END);
@@ -900,17 +911,43 @@ public class MainView extends BaseView {
         ComboBox<TaskStatus> status = new ComboBox<>("Статус", TaskStatus.values());
         status.setValue(initial == null ? TaskStatus.ASSIGNED : initial);
         status.setWidthFull();
-        if (status.getValue() == TaskStatus.DONE) {
-            status.addClassName("status-done-field");
-        }
-        status.addValueChangeListener(e -> {
-            if (e.getValue() == TaskStatus.DONE) {
-                status.addClassName("status-done-field");
-            } else {
-                status.removeClassName("status-done-field");
-            }
-        });
+        applyStatusColor(status, status.getValue());
+        status.addValueChangeListener(e -> applyStatusColor(status, e.getValue()));
         return status;
+    }
+
+    private static void applyPriorityColor(Component field, Priority priority) {
+        if (field == null) {
+            return;
+        }
+        clearColorClasses(field, "field-priority-high", "field-priority-medium", "field-priority-low");
+        String cls = "field-priority-medium";
+        if (priority == Priority.HIGH) {
+            cls = "field-priority-high";
+        } else if (priority == Priority.LOW) {
+            cls = "field-priority-low";
+        }
+        field.getElement().getClassList().add(cls);
+    }
+
+    private static void applyStatusColor(Component field, TaskStatus status) {
+        if (field == null) {
+            return;
+        }
+        clearColorClasses(field, "field-status-assigned", "field-status-progress", "field-status-done");
+        String cls = "field-status-assigned";
+        if (status == TaskStatus.IN_PROGRESS) {
+            cls = "field-status-progress";
+        } else if (status == TaskStatus.DONE) {
+            cls = "field-status-done";
+        }
+        field.getElement().getClassList().add(cls);
+    }
+
+    private static void clearColorClasses(Component field, String... classes) {
+        for (String cls : classes) {
+            field.getElement().getClassList().remove(cls);
+        }
     }
 
     private void refresh(AppUser user) {

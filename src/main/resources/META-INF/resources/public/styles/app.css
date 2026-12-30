@@ -1213,3 +1213,59 @@ vaadin-button.remove-link-btn {
   max-width: 100%;
   overflow-wrap: anywhere;
 }
+
+/* Priority and status values in task view/edit dialogs colored like list badges */
+vaadin-combo-box.field-priority-high,
+vaadin-text-field.field-priority-high {
+  --vaadin-input-field-value-color: light-dark(#b91c1c, #f87171);
+  color: light-dark(#b91c1c, #f87171);
+}
+vaadin-combo-box.field-priority-high::part(label),
+vaadin-text-field.field-priority-high::part(label) {
+  color: light-dark(#b91c1c, #f87171);
+}
+vaadin-combo-box.field-priority-medium,
+vaadin-text-field.field-priority-medium {
+  --vaadin-input-field-value-color: light-dark(#a16207, #facc15);
+  color: light-dark(#a16207, #facc15);
+}
+vaadin-combo-box.field-priority-medium::part(label),
+vaadin-text-field.field-priority-medium::part(label) {
+  color: light-dark(#a16207, #facc15);
+}
+vaadin-combo-box.field-priority-low,
+vaadin-text-field.field-priority-low {
+  --vaadin-input-field-value-color: light-dark(#15803d, #4ade80);
+  color: light-dark(#15803d, #4ade80);
+}
+vaadin-combo-box.field-priority-low::part(label),
+vaadin-text-field.field-priority-low::part(label) {
+  color: light-dark(#15803d, #4ade80);
+}
+vaadin-combo-box.field-status-assigned,
+vaadin-text-field.field-status-assigned {
+  --vaadin-input-field-value-color: light-dark(#2563eb, #7aa7ff);
+  color: light-dark(#2563eb, #7aa7ff);
+}
+vaadin-combo-box.field-status-assigned::part(label),
+vaadin-text-field.field-status-assigned::part(label) {
+  color: light-dark(#2563eb, #7aa7ff);
+}
+vaadin-combo-box.field-status-progress,
+vaadin-text-field.field-status-progress {
+  --vaadin-input-field-value-color: light-dark(#b45309, #fbbf24);
+  color: light-dark(#b45309, #fbbf24);
+}
+vaadin-combo-box.field-status-progress::part(label),
+vaadin-text-field.field-status-progress::part(label) {
+  color: light-dark(#b45309, #fbbf24);
+}
+vaadin-combo-box.field-status-done,
+vaadin-text-field.field-status-done {
+  --vaadin-input-field-value-color: light-dark(#15803d, #4ade80);
+  color: light-dark(#15803d, #4ade80);
+}
+vaadin-combo-box.field-status-done::part(label),
+vaadin-text-field.field-status-done::part(label) {
+  color: light-dark(#15803d, #4ade80);
+}
